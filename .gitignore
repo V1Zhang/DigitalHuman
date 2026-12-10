@@ -1,0 +1,19 @@
+# 系统
+$RECYCLE.BIN/
+System Volume Information/
+360Downloads/
+
+# Python
+__pycache__/
+*.pyc
+
+# 临时文件
+*.bak
+*.backup-*
+tmp/
+
+# 大文件/二进制，按需修改
+*.bdf
+*.gz
+*.zip
+*.exe
