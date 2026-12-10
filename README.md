@@ -78,12 +78,17 @@ Python 脚本做几件事：
 4. Python 在线 LSL 读取：不打开浏览器，Python 实时读 LSL，控制台打印识别结果，验证在线通路
 5. 全闭环：启动 Python WebSocket，打开浏览器前端刺激界面，注视不同闪烁块，看前端交互触发
 
+```python
 conda activate livetalking
 cd Live_demo
 python start_avatarforcing.py
+```
 
 http://127.0.0.1:8010/dashboard.html
 
+```python
 python sim.py
 python ssvep.py --dry-run --stream-name "CGX Quick-32r Q32r-0685"
 python "D:\ssvep.py" --stream-name "CGX Quick-32r Q32r-0685" --fallback-after 8 --fallback-index 0
+```
+
