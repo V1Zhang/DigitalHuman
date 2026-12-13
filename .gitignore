@@ -17,3 +17,10 @@ tmp/
 *.gz
 *.zip
 *.exe
+
+# Local Git histories retained when importing Live_demo into this repository
+.local_git_backups/
+
+# Live_demo generated audio cache; model weights and runtime files are ignored
+# by Live_demo/.gitignore and Live_demo/AvatarForcing/.gitignore.
+Live_demo/cache/

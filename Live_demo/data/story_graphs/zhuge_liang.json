@@ -1,0 +1,184 @@
+{
+  "schema_version": "story_graph_v1",
+  "story_id": "zhuge_liang",
+  "character_id": "Zhu_Geliang",
+  "character_name": "诸葛亮",
+  "protagonist_name": "你",
+  "title": "隆中问道",
+  "version": "2.0.0",
+  "status": "playable",
+  "start_node_id": "opening",
+  "ssvep": {"slot_count": 3, "slot_order": ["A", "B", "C"], "frequency_source": "frontend_ssvep_config"},
+  "nodes": {
+    "opening": {"type":"dialogue","round":1,"narration":"暮春隆中，青山叠翠，竹影筛落暖阳。你自秦代一路走来，在漫长岁月里看过王朝起落、烽烟散尽。今日循着松风，踏入这座草庐。案上简册纵横，一缕茶香缓缓飘起。白衣人执羽扇抬眸，目光沉静，似早已等候多时。","speaker":"诸葛亮","delivery":"羽扇轻摇，目光温和","text":"久闻先生道行悠远，自秦一路走来，看过数朝倾覆。今日得遇，不知先生如何看待这乱世？","options":[
+      {"id":"A","slot":0,"text":"天下苍生流离，愿问先生，何日方能止戈息兵？","next":"a_r2"},
+      {"id":"B","slot":1,"text":"汉室衰微已是定局，先生何必苦苦扶持？","next":"b_r2"},
+      {"id":"C","slot":2,"text":"我不问世事成败，只好奇先生心中所求究竟是什么？","next":"c_r2"}]},
+    "a_r2": {"type":"dialogue","round":2,"speaker":"诸葛亮","delivery":"长叹一声","text":"若要战火平息，必要先定天下。然征伐之路，本就伴着白骨，这便是乱世之难。","options":[
+      {"id":"A1","slot":0,"text":"若平定天下仍要流血，这样的太平，值得吗？","next":"a1_r3"},
+      {"id":"A2","slot":1,"text":"先生可曾想过，换一条不必大兴兵戈的路？","next":"a2_r3"},
+      {"id":"A3","slot":2,"text":"我可助你以仙法消弭兵灾，你愿意接受吗？","next":"a3_r3"}]},
+    "a1_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"乱世无凭空而来的太平。牺牲虽痛，可若能换来后世百年安稳，便是值得。","options":[
+      {"id":"A1-1","slot":0,"text":"那我便懂了，先生早已做好取舍。","next":"a1_1_r4"},
+      {"id":"A1-2","slot":1,"text":"可那些死去百姓，本不该为霸业买单。","next":"a1_2_r4"},
+      {"id":"A1-3","slot":2,"text":"长生者见惯兴亡，早已分不清值不值得。","next":"a1_3_r4"}]},
+    "a1_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"先生历经千年，尚能体察这份不得已，难得。","options":[
+      {"id":"A1-1a","slot":0,"text":"苍生苦难是真，先生的担当亦是真。","reply":"羽扇一顿，笑意舒展：先生能读懂这份两难，你我已是知己。","next":"ending_1"},
+      {"id":"A1-1b","slot":1,"text":"只是千年之后，后人只会记得功业，忘了白骨。","reply":"神色黯淡：我知。但当下之人，总要有人去救。","next":"ending_2"},
+      {"id":"A1-1c","slot":2,"text":"我见过无数次 “以战换太平”，最后循环往复。","reply":"先生见的是轮回，我见的是当下。","next":"ending_3"}]},
+    "a1_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"默然良久","text":"我何尝不心痛，只是别无他法。","options":[
+      {"id":"A1-2a","slot":0,"text":"那这份霸业，本就不该由百姓来承担代价。","reply":"（沉默）先生所言，是我日夜煎熬之心结。","next":"ending_2"},
+      {"id":"A1-2b","slot":1,"text":"我明白你的无奈，只是难以认同。","reply":"无妨，世间本就难有完全一致的看法。","next":"ending_3"},
+      {"id":"A1-2c","slot":2,"text":"若没有霸业，诸侯一样会屠戮百姓。","reply":"正是如此，乱世之中，退让换不来安宁。","next":"ending_1"}]},
+    "a1_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"长生者旁观兴亡，凡人却身在局中，不得不选。","options":[
+      {"id":"A1-3a","slot":0,"text":"旁观太久，我快要忘了身在局中的滋味。","reply":"那今日一谈，也算唤醒先生一丝凡心。","next":"ending_1"},
+      {"id":"A1-3b","slot":1,"text":"局中人的选择，在漫长时光里毫无意义。","reply":"先生既如此想，那你我确实道有隔阂。","next":"ending_4"},
+      {"id":"A1-3c","slot":2,"text":"正因我见过太多，才知凡人的抉择何其珍贵。","reply":"先生能如此看待，亮心中甚慰。","next":"ending_1"}]},
+    "a2_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","delivery":"摇头","text":"如今群雄割据，各方诸侯不肯相让，不战，天下永无宁日。","options":[
+      {"id":"A2-1","slot":0,"text":"如此，先生前路注定艰难。","next":"a2_1_r4"},
+      {"id":"A2-2","slot":1,"text":"难道没有游说、制衡之外的办法？","next":"a2_2_r4"},
+      {"id":"A2-3","slot":2,"text":"既然无解，那这场纷争，终究是苍生劫难。","next":"a2_3_r4"}]},
+    "a2_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"羽扇轻晃，目光坚定","text":"知其难而赴之，便是亮的本分。","options":[
+      {"id":"A2-1a","slot":0,"text":"明知前路荆棘，仍一往无前，这份心志难得。","reply":"笑意浅浅：得先生一句懂得，足以慰风尘。","next":"ending_1"},
+      {"id":"A2-1b","slot":1,"text":"前路多是败局，一腔孤勇，未必能换来太平。","reply":"从容答道：谋事在人，成事在天，我只求尽人事而已。","next":"ending_1"},
+      {"id":"A2-1c","slot":2,"text":"我见过太多同样心怀大志之人，尽数埋骨乱世。","reply":"默然片刻：他们倒下，可心中道义不曾断绝。","next":"ending_2"}]},
+    "a2_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"轻叹","text":"诸侯各怀野心，土地权柄在前，言语不足以撼动私心。","options":[
+      {"id":"A2-2a","slot":0,"text":"言语无力，可兵戈又何尝不是另一种逼迫。","reply":"是逼迫，也是唯一能护住弱小的屏障。","next":"ending_1"},
+      {"id":"A2-2b","slot":1,"text":"那世间，便没有温和安顿天下的法子了吗？","reply":"太平的根基早已崩坏，温和之道，眼下走不通。","next":"ending_2"},
+      {"id":"A2-2c","slot":2,"text":"制衡与征战，说到底都是强者的博弈。","reply":"若强者不肯退让，受苦的永远是无辜百姓。","next":"ending_1"}]},
+    "a2_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"正色","text":"正因为是劫难，才更要有人站出来扛。","options":[
+      {"id":"A2-3a","slot":0,"text":"劫难在前，你不愿袖手旁观。","reply":"羽扇轻扬：亮不敢独善其身。","next":"ending_1"},
+      {"id":"A2-3b","slot":1,"text":"劫难是时代注定，人力难以逆转。","reply":"纵是天命如此，我也不肯拱手放任。","next":"ending_2"},
+      {"id":"A2-3c","slot":2,"text":"见过无数劫难之后，我只觉得无力。","reply":"长生者见多了，才容易生出无力，凡人唯有向前。","next":"ending_2"}]},
+    "a3_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","delivery":"微微一怔，随即缓缓摇头","text":"仙法可平一时战火，却化不去人心私欲。","options":[
+      {"id":"A3-1","slot":0,"text":"仙法只能治标，治本还要依靠人心。","next":"a3_1_r4"},
+      {"id":"A3-2","slot":1,"text":"若仙法都不能平息战乱，世间便再无办法？","next":"a3_2_r4"},
+      {"id":"A3-3","slot":2,"text":"仙法可免去万千死伤，先生为何不愿？","next":"a3_3_r4"}]},
+    "a3_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"颔首","text":"人心不向安定，就算今日战火熄灭，他日还会再起。","options":[
+      {"id":"A3-1a","slot":0,"text":"所以你选择教化、征战，慢慢收拢人心。","reply":"正是如此，天下安宁，根基在人心。","next":"ending_1"},
+      {"id":"A3-1b","slot":1,"text":"人心难改，这份治本之路何其漫长。","reply":"我寿命有限，走不完，但总要有人启程。","next":"ending_2"},
+      {"id":"A3-1c","slot":2,"text":"人心向来多变，到头来所有付出都是虚妄。","reply":"纵然多变，当下向善的心意，就不算虚妄。","next":"ending_1"}]},
+    "a3_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"仙法是外力，外力强加的安宁，本就虚假。","options":[
+      {"id":"A3-2a","slot":0,"text":"虚假安宁也好过白骨遍野。","reply":"神色凝重：今日免于死伤，来日爆发，祸乱更甚。","next":"ending_4"},
+      {"id":"A3-2b","slot":1,"text":"强行压下纷争，隐患只会埋得更深。","reply":"是，兵戈与法术压制，都换不来真太平。","next":"ending_1"},
+      {"id":"A3-2c","slot":2,"text":"于凡人而言，真假安宁，差别不大。","reply":"百姓蒙在鼓里尚可，我不能自欺欺人。","next":"ending_2"}]},
+    "a3_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"借仙法定天下，世人敬畏的是神通，不是道义。","options":[
+      {"id":"A3-3a","slot":0,"text":"你想要天下归心，而非慑于神威。","reply":"羽扇轻摇，眼底清明：正是此意。","next":"ending_1"},
+      {"id":"A3-3b","slot":1,"text":"能免去死伤，何必执着世人归心的形式？","reply":"今日靠仙法护生，明日仙法离去，祸乱再起。","next":"ending_2"},
+      {"id":"A3-3c","slot":2,"text":"若是没有神威震慑，诸侯只会愈发张狂。","reply":"震慑只是权宜，教化道义才是长久根基。","next":"ending_1"}]},
+    "b_r2": {"type":"dialogue","round":2,"speaker":"诸葛亮","delivery":"羽扇缓缓攥紧，沉默片刻","text":"汉祚虽疲，然天下仍有思汉之民。亮所扶，不只是刘氏社稷，是这天下正统与秩序。","options":[
+      {"id":"B1","slot":0,"text":"大势倾覆，人力再强，也难以挽回。","next":"b1_r3"},
+      {"id":"B2","slot":1,"text":"汉室失德已久，倾覆本就是天道轮回。","next":"b2_r3"},
+      {"id":"B3","slot":2,"text":"先生明知大势如此，为何不肯顺势另择明主？","next":"b3_r3"}]},
+    "b1_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"我知大势沉重，可总要有人逆势撑一盏灯火。","options":[
+      {"id":"B1-1","slot":0,"text":"这盏灯火，多半燃不到天明。","next":"b1_1_r4"},
+      {"id":"B1-2","slot":1,"text":"逆势而行，代价沉重，先生可曾畏惧？","next":"b1_2_r4"},
+      {"id":"B1-3","slot":2,"text":"千年之中，我见过无数逆势之人尽数败亡。","next":"b1_3_r4"}]},
+    "b1_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"纵然短暂，能照亮一段路途，便不算白费。","options":[
+      {"id":"B1-1a","slot":0,"text":"不求照亮千秋，只求当下有人看见光亮。","reply":"先生能懂这份微光之义，难得。","next":"ending_1"},
+      {"id":"B1-1b","slot":1,"text":"灯火熄灭之后，黑暗依旧会席卷大地。","reply":"可曾亮过，便与从未有光不一样。","next":"ending_2"},
+      {"id":"B1-1c","slot":2,"text":"短暂光亮，放在漫长时光里不值一提。","reply":"于我们短短一生，已是全部希望。","next":"ending_3"}]},
+    "b1_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"怎会不畏惧？只是比起畏惧，更不忍看秩序崩塌。","options":[
+      {"id":"B1-2a","slot":0,"text":"心怀畏惧，依旧向前，才是真正的勇。","reply":"展扇一笑：得先生此言，足以慰我惶恐。","next":"ending_1"},
+      {"id":"B1-2b","slot":1,"text":"明知代价沉重，还要奔赴，未免执着。","reply":"若是人人都不愿执着，乱世便再无归处。","next":"ending_2"},
+      {"id":"B1-2c","slot":2,"text":"畏惧却不能停下，这便是凡人的枷锁。","reply":"于我而言，是责任，不是枷锁。","next":"ending_1"}]},
+    "b1_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"前人败了，可他们守住的道义，代代相传。","options":[
+      {"id":"B1-3a","slot":0,"text":"败局只是结果，道义的传承才是内核。","reply":"正是如此，胜负只是一时，道义长久。","next":"ending_1"},
+      {"id":"B1-3b","slot":1,"text":"就算道义流传，依旧挡不住乱世反复。","reply":"能多守住一段安宁，便是有所得。","next":"ending_2"},
+      {"id":"B1-3c","slot":2,"text":"一次次败亡，看起来不过是重复轮回。","reply":"旁观者看见轮回，入局者看见每一次不同的坚守。","next":"ending_2"}]},
+    "b2_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"天道轮回不假，可人间道义，不该完全顺从天道。","options":[
+      {"id":"B2-1","slot":0,"text":"先生想要以人之心，抗衡天道流转？","next":"b2_1_r4"},
+      {"id":"B2-2","slot":1,"text":"顺从天道，静待新主出世，岂不省心？","next":"b2_2_r4"},
+      {"id":"B2-3","slot":2,"text":"天道无情，苍生只是轮回里的尘埃。","next":"b2_3_r4"}]},
+    "b2_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"不是抗衡，是在天道之中，尽人事而安人心。","options":[
+      {"id":"B2-1a","slot":0,"text":"不逆天道，却不肯放任苍生随波浮沉。","reply":"这便是我选择的路。","next":"ending_1"},
+      {"id":"B2-1b","slot":1,"text":"天道已定，人事的挣扎微不足道。","reply":"纵然微薄，也是人对苦难的不肯低头。","next":"ending_2"},
+      {"id":"B2-1c","slot":2,"text":"长生者顺应天道，早已不再主动干预。","reply":"先生有漫长岁月可以等候，凡人只有此生。","next":"ending_2"}]},
+    "b2_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"静待之时，万千百姓正在承受战乱之苦。","options":[
+      {"id":"B2-2a","slot":0,"text":"你不愿坐着等候，要亲手护住眼前人。","reply":"亮做不到冷眼坐等苍生受难。","next":"ending_1"},
+      {"id":"B2-2b","slot":1,"text":"新主出世，一样会带来征伐流血。","reply":"但我想争取一条，少一点屠戮的路。","next":"ending_1"},
+      {"id":"B2-2c","slot":2,"text":"静待是顺应天命，强行介入是妄为。","reply":"若顺应天命就要看着百姓受难，我不愿。","next":"ending_2"}]},
+    "b2_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"天道无情，人却有心，人心便是这乱世温情。","options":[
+      {"id":"B2-3a","slot":0,"text":"天道无善恶，善恶皆出自人心。","reply":"先生一语，正中我心中所想。","next":"ending_1"},
+      {"id":"B2-3b","slot":1,"text":"尘埃终归消散，人心的温情也短暂。","reply":"短暂，却足够温暖一段乱世岁月。","next":"ending_2"},
+      {"id":"B2-3c","slot":2,"text":"看多了尘埃起落，我早已感受不到温情。","reply":"长生是馈赠，也容易冻住一颗心。","next":"ending_2"}]},
+    "b3_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"择主，择的不只是潜力，更是心中道义是否相合。","options":[
+      {"id":"B3-1","slot":0,"text":"比起大势赢家，你更看重同道之心。","next":"b3_1_r4"},
+      {"id":"B3-2","slot":1,"text":"若有更强的明主，能更快平定天下，你也不换？","next":"b3_2_r4"},
+      {"id":"B3-3","slot":2,"text":"只守道义，不看胜负，很难立足乱世。","next":"b3_3_r4"}]},
+    "b3_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"道不同，纵能平定天下，也非我所愿。","options":[
+      {"id":"B3-1a","slot":0,"text":"你不愿为了平定天下，背弃自己心中之道。","reply":"道若是丢了，太平来了又有何用。","next":"ending_1"},
+      {"id":"B3-1b","slot":1,"text":"死守道义，会白白错失平定乱世的良机。","reply":"仓促换来的太平，若是无道，百姓依旧受苦。","next":"ending_2"},
+      {"id":"B3-1c","slot":2,"text":"长生者不拘一主，只看最后天下走向。","reply":"先生可以等结局，我只能守眼前之道。","next":"ending_3"}]},
+    "b3_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"若是他的方略，不以苍生为念，再强，我也不从。","options":[
+      {"id":"B3-2a","slot":0,"text":"强弱其次，首要要看他心中是否存仁。","reply":"正是，无仁之人掌天下，战乱平息之后，苛政再起。","next":"ending_1"},
+      {"id":"B3-2b","slot":1,"text":"只要能快速止戈，手段强硬一些又何妨。","reply":"以酷烈手段换来安宁，百姓只是换了一种苦。","next":"ending_2"},
+      {"id":"B3-2c","slot":2,"text":"乱世之中，强者才有资格定秩序。","reply":"强者定秩序，若无仁心，秩序便是牢笼。","next":"ending_1"}]},
+    "b3_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"立足非我第一所求，无愧于心才是。","options":[
+      {"id":"B3-3a","slot":0,"text":"不求立足争雄，但求此生问心无愧。","reply":"羽扇轻扬，神色安然：是我本心。","next":"ending_1"},
+      {"id":"B3-3b","slot":1,"text":"空守本心，最后一事无成，未免可惜。","reply":"世人惜功业，我惜心中道义不失。","next":"ending_2"},
+      {"id":"B3-3c","slot":2,"text":"问心无愧，在乱世里是一件奢侈的事。","reply":"正因奢侈，才更要守住。","next":"ending_1"}]},
+    "c_r2": {"type":"dialogue","round":2,"speaker":"诸葛亮","delivery":"微微一怔，而后缓缓一笑","text":"世人皆问胜负、问天下，唯有先生问我心中所求。亮所求，不过四海清宁，百姓安居。","options":[
+      {"id":"C1","slot":0,"text":"四海清宁，是你的道吗？","next":"c1_r3"},
+      {"id":"C2","slot":1,"text":"这份所求，会不会太重，压得你喘不过气？","next":"c2_r3"},
+      {"id":"C3","slot":2,"text":"若是终究求不到这份清宁，你会如何？","next":"c3_r3"}]},
+    "c1_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"正是我的道。不图名留青史，只求世道安稳。","options":[
+      {"id":"C1-1","slot":0,"text":"以苍生安宁为道，何其仁厚。","next":"c1_1_r4"},
+      {"id":"C1-2","slot":1,"text":"这条道，布满荆棘，几乎没有坦途。","next":"c1_2_r4"},
+      {"id":"C1-3","slot":2,"text":"我修长生问道，我的道，却与苍生无关。","next":"c1_3_r4"}]},
+    "c1_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"生于世间，见苦不能视而不见。","options":[
+      {"id":"C1-1a","slot":0,"text":"你的道扎根人间，烟火温热。","reply":"先生一语，点出我道之本。","next":"ending_1"},
+      {"id":"C1-1b","slot":1,"text":"以苍生为道，注定要背负无穷苦难。","reply":"道本就不是轻松之物，愿意担，便走下去。","next":"ending_2"},
+      {"id":"C1-1c","slot":2,"text":"人间无常，依托众生的道，本就不稳。","reply":"正因无常，才更要有人守着这份道。","next":"ending_1"}]},
+    "c1_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"大道本少坦途，安逸之道，往往不是济世之道。","options":[
+      {"id":"C1-2a","slot":0,"text":"你明知前路无坦途，依旧矢志不渝。","reply":"既认定是道，便不避荆棘。","next":"ending_1"},
+      {"id":"C1-2b","slot":1,"text":"没有坦途，是否也曾想过换一条轻松的道？","reply":"轻松之道多是独善其身，不是我想要的道。","next":"ending_2"},
+      {"id":"C1-2c","slot":2,"text":"荆棘之上开出的道，终究走不远。","reply":"哪怕走不远，走过的地方，也留下安宁。","next":"ending_1"}]},
+    "c1_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"长生问道，是先生之路；入世安民，是我之路。道本万千，不必相同。","options":[
+      {"id":"C1-3a","slot":0,"text":"道有万千，没有高下，只是选择不同。","reply":"先生通透，一语明了。","next":"ending_1"},
+      {"id":"C1-3b","slot":1,"text":"脱离苍生的道，会不会太过清冷孤寂？","reply":"是清冷，可也是先生自己选择的修行。","next":"ending_2"},
+      {"id":"C1-3c","slot":2,"text":"脱离众生，才能够看清天地至理。","reply":"天地至理之外，尚有人间情理。","next":"ending_2"}]},
+    "c2_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"时常有喘不过气之时，只是放下，便无人再扛。","options":[
+      {"id":"C2-1","slot":0,"text":"原来先生，是无人可替的负重之人。","next":"c2_1_r4"},
+      {"id":"C2-2","slot":1,"text":"长期负重，难道不会心生倦怠吗？","next":"c2_2_r4"},
+      {"id":"C2-3","slot":2,"text":"若是可以卸下这份重担，你是否愿意？","next":"c2_3_r4"}]},
+    "c2_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"乱世之中，愿接这份担子的人本就寥寥。","options":[
+      {"id":"C2-1a","slot":0,"text":"明知少有人同行，依旧独自扛起。","reply":"只要还有一丝希望，便不能放下。","next":"ending_1"},
+      {"id":"C2-1b","slot":1,"text":"担子太重，只凭一人，终究扛不住。","reply":"我会尽力，能扛一日，便护一日苍生。","next":"ending_2"},
+      {"id":"C2-1c","slot":2,"text":"长生者不必扛任何担子，自在逍遥。","reply":"逍遥是福，可有人选择不做逍遥之人。","next":"ending_3"}]},
+    "c2_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"倦怠常有，可看见流离百姓，倦怠便压下去了。","options":[
+      {"id":"C2-2a","slot":0,"text":"是苍生，一次次支撑你继续前行。","reply":"正是，他们便是我坚持的来由。","next":"ending_1"},
+      {"id":"C2-2b","slot":1,"text":"靠着执念硬撑，迟早会油尽灯枯。","reply":"若能换来片刻安宁，油尽灯枯也无悔。","next":"ending_2"},
+      {"id":"C2-2c","slot":2,"text":"倦怠本是人心本能，你在强行克制。","reply":"我知晓本能，可我选择不顺着本能退缩。","next":"ending_1"}]},
+    "c2_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"若天下已经安宁，我自愿意归隐山林，伴松竹读书。","options":[
+      {"id":"C2-3a","slot":0,"text":"原来你心中，也藏着一份归隐的闲情。","reply":"笑：我本就爱隆中青山，是乱世把我推出来。","next":"ending_1"},
+      {"id":"C2-3b","slot":1,"text":"可乱世未平，这份闲情你不配拥有。","reply":"神色淡下：我明白，一日战乱不止，一日不得安闲。","next":"ending_2"},
+      {"id":"C2-3c","slot":2,"text":"等到太平再归隐，这份等待遥遥无期。","reply":"我愿意等，哪怕我等不到那一日。","next":"ending_1"}]},
+    "c3_r3": {"type":"dialogue","round":3,"speaker":"诸葛亮","text":"我尽我所能，至于结果，便交给天时。","options":[
+      {"id":"C3-1","slot":0,"text":"只求尽力，不强求结局圆满。","next":"c3_1_r4"},
+      {"id":"C3-2","slot":1,"text":"明知求不到，还要不停奔赴，何其悲壮。","next":"c3_2_r4"},
+      {"id":"C3-3","slot":2,"text":"长久求而不得，你会不会怀疑自己所求？","next":"c3_3_r4"}]},
+    "c3_1_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","text":"成败由天，行事由我。","options":[
+      {"id":"C3-1a","slot":0,"text":"事在人为，而不困于结果得失。","reply":"先生懂我。","next":"ending_1"},
+      {"id":"C3-1b","slot":1,"text":"不计结果，所有付出都可能落空。","reply":"就算落空，我也没有负我心中之道。","next":"ending_2"},
+      {"id":"C3-1c","slot":2,"text":"长生之中，我早已习惯求而不得。","reply":"先生见得多了，而我，仍愿意一次次去求。","next":"ending_2"}]},
+    "c3_2_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"轻轻一笑","text":"悲壮也好，愚钝也罢，天下总要有人去走这条路。","options":[
+      {"id":"C3-2a","slot":0,"text":"悲壮不是目的，是你选择这条路自带的重量。","reply":"我不求悲壮之名，只愿能多护一方百姓。","next":"ending_1"},
+      {"id":"C3-2b","slot":1,"text":"以一生去换一场注定落空的奔赴，值得吗？","reply":"于后世安宁而言，便值得。","next":"ending_2"},
+      {"id":"C3-2c","slot":2,"text":"看多了悲壮，我早已不愿再见证这样的执着。","reply":"旁观久了，人心便容易慢慢冷下来。","next":"ending_3"}]},
+    "c3_3_r4": {"type":"dialogue","round":4,"speaker":"诸葛亮","delivery":"默然片刻","text":"夜深之时，亦有疑虑。只是看见流离之人，疑虑便压下了。","options":[
+      {"id":"C3-3a","slot":0,"text":"疑虑常在，却不曾停下脚步。","reply":"心中有惑，却知方向没错。","next":"ending_1"},
+      {"id":"C3-3b","slot":1,"text":"一旦心生疑虑，你的道便已经动摇。","reply":"疑惑是人心，道是本心，二者并不冲突。","next":"ending_2"},
+      {"id":"C3-3c","slot":2,"text":"若是连自己都怀疑，这份坚持还有什么根基？","reply":"根基不在永不怀疑，而在纵然怀疑，依旧选择仁心。","next":"ending_1"}]},
+    "ending_1": {"type":"ending","round":5,"ending_id":"ending_1"},
+    "ending_2": {"type":"ending","round":5,"ending_id":"ending_2"},
+    "ending_3": {"type":"ending","round":5,"ending_id":"ending_3"},
+    "ending_4": {"type":"ending","round":5,"ending_id":"ending_4"}
+  },
+  "endings": {
+    "ending_1": {"title":"知己相逢","text":"诸葛亮收起羽扇，起身向你拱手：“先生阅尽千年兴亡，仍能读懂乱世之中不得已的仁心。世人多只论成败，唯有你知我心中所想。今日草庐一席，胜读十年书。他日若有缘，愿再与先生把酒论古今。” 你静静颔首，二人相视一笑，不问来日胜负。"},
+    "ending_2": {"title":"一语点醒","text":"诸葛亮的一番话，穿过漫长岁月，叩开了你沉寂千年的心。你修长生，见惯王朝崩塌、白骨成土，早已习惯冷眼旁观。今日方知，纵使生命短暂，凡人心中的道义、慈悲、担当，并不会因为时光消散而失去重量。辞别草庐时，你心中的道，悄然变了模样。"},
+    "ending_3": {"title":"道不同不相为谋","text":"诸葛亮轻轻叹气：“先生与我，所见的时光尺度本就不同。你站在千年长河之上，我只活在这短短数十年。不必强求彼此认同。” 二人礼貌拱手告别，没有争执，只是知道，你走长生问道的路，他走匡扶汉室的路，两条道，各自向前。"},
+    "ending_4": {"title":"话不投机，拱手辞行","text":"诸葛亮羽扇收拢，神色渐淡：“先生见惯兴亡，已然看淡苍生疾苦。你我所思相去甚远，再谈无益。” 说完便起身送客，不再继续深谈。草庐里只剩书卷风声，这次相逢，没有共鸣。"}
+  }
+}

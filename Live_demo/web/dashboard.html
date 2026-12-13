@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiveTalking 数字人控制台</title>
+    <link rel="stylesheet" href="vendor/bootstrap-lite.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --brand: #2f8cff;
+            --brand-dark: #1066e8;
+            --brand-soft: rgba(47, 140, 255, 0.16);
+            --surface: rgba(5, 21, 58, 0.78);
+            --surface-strong: rgba(8, 28, 74, 0.94);
+            --border: rgba(72, 154, 255, 0.26);
+            --text: #eef7ff;
+            --muted: #93aee1;
+            --success: #21f0b6;
+            --danger: #dc2626;
+            --warning: #f59e0b;
+            --cyan: #21d8ff;
+            --violet: #b061ff;
+            --shadow: 0 24px 70px rgba(0, 10, 40, 0.46);
+            --radius-lg: 18px;
+            --radius-md: 14px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background:
+                linear-gradient(rgba(47, 140, 255, 0.055) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(47, 140, 255, 0.055) 1px, transparent 1px),
+                radial-gradient(circle at 48% 18%, rgba(45, 126, 255, 0.24), transparent 34%),
+                radial-gradient(circle at 14% 86%, rgba(0, 213, 255, 0.16), transparent 28%),
+                radial-gradient(circle at 84% 86%, rgba(168, 80, 255, 0.16), transparent 30%),
+                linear-gradient(180deg, #02091e 0%, #041334 48%, #03112e 100%);
+            background-size: 56px 56px, 56px 56px, auto, auto, auto, auto;
+        }
+
+        .app-shell {
+            max-width: 1680px;
+            margin: 0 auto;
+            padding: 12px 24px 18px;
+        }
+
+        .hero {
+            display: flex;
+            align-items: end;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 12px;
+        }
+
+        .hero h1 {
+            font-size: clamp(1.35rem, 2vw, 1.78rem);
+            font-weight: 700;
+            margin: 0 0 4px;
+            letter-spacing: 0;
+        }
+
+        .hero p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 13px;
+            border-radius: 999px;
+            background: rgba(5, 22, 60, 0.76);
+            border: 1px solid rgba(47, 140, 255, 0.28);
+            box-shadow: 0 0 24px rgba(33, 216, 255, 0.12);
+            color: #b9dcff;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .page-panel {
+            display: none;
+        }
+
+        .page-panel.active {
+            display: block;
+        }
+
+        .card-panel {
+            background: var(--surface);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+        }
+
+        .selection-panel {
+            padding: 28px;
+        }
+
+        .selection-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+
+        .selection-header h2 {
+            margin: 0 0 8px;
+            font-size: 1.65rem;
+            font-weight: 700;
+        }
+
+        .selection-header p,
+        .selection-note {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .avatar-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 360px));
+            justify-content: start;
+            gap: 18px;
+        }
+
+        .avatar-card {
+            position: relative;
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.88);
+            color: #122033;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .avatar-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 18px 38px rgba(17, 73, 216, 0.14);
+            border-color: rgba(17, 73, 216, 0.28);
+        }
+
+        .avatar-card:focus-visible,
+        .choice-btn:focus-visible {
+            outline: 3px solid var(--brand);
+            outline-offset: 3px;
+        }
+
+        .avatar-card:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .avatar-card:disabled:hover {
+            transform: none;
+            box-shadow: none;
+            border-color: var(--border);
+        }
+
+        .avatar-card.selected {
+            border-color: rgba(17, 73, 216, 0.55);
+            box-shadow: 0 0 0 4px rgba(17, 73, 216, 0.1), 0 20px 42px rgba(17, 73, 216, 0.14);
+        }
+
+        .avatar-preview {
+            position: relative;
+            background: linear-gradient(160deg, #dfeafe 0%, #f5f9ff 100%);
+            overflow: hidden;
+        }
+
+        .avatar-preview img {
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+            display: block;
+        }
+
+        .avatar-card-body {
+            padding: 16px 16px 18px;
+        }
+
+        .avatar-card-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .avatar-card-title h3 {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+        }
+
+        .avatar-tag {
+            font-size: 0.75rem;
+            color: var(--brand);
+            background: var(--brand-soft);
+            border-radius: 999px;
+            padding: 5px 10px;
+            font-weight: 700;
+        }
+
+        .avatar-card-body p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.92rem;
+            min-height: 44px;
+        }
+
+        .avatar-check {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--brand);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 22px rgba(17, 73, 216, 0.16);
+        }
+
+        .avatar-card.selected .avatar-check {
+            display: inline-flex;
+        }
+
+        .selection-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-top: 24px;
+            flex-wrap: wrap;
+        }
+
+        .camera-capture-panel {
+            display: none;
+            margin-top: 22px;
+            padding: 20px;
+            border: 1px solid rgba(33, 216, 255, 0.34);
+            border-radius: 18px;
+            background: rgba(2, 14, 42, 0.82);
+        }
+
+        .camera-capture-panel.active {
+            display: grid;
+            grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.6fr);
+            gap: 20px;
+        }
+
+        .camera-stage {
+            position: relative;
+            min-height: 360px;
+            aspect-ratio: 16 / 9;
+            overflow: hidden;
+            border-radius: 16px;
+            background: #010712;
+            border: 1px solid rgba(72, 154, 255, 0.35);
+        }
+
+        .camera-stage video,
+        .camera-stage img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: contain;
+        }
+        .camera-stage img[hidden],
+        .camera-stage video[hidden],
+        .camera-guide[hidden] {
+            display: none !important;
+        }
+
+        .camera-stage video {
+            transform: scaleX(-1);
+        }
+
+        .camera-guide {
+            position: absolute;
+            inset: 9% 28%;
+            border: 2px dashed rgba(238, 247, 255, 0.84);
+            border-radius: 48% 48% 42% 42%;
+            pointer-events: none;
+            box-shadow: 0 0 0 999px rgba(0, 5, 18, 0.2);
+        }
+
+        .camera-countdown {
+            position: absolute;
+            inset: 0;
+            display: none;
+            place-items: center;
+            font-size: clamp(4rem, 12vw, 8rem);
+            font-weight: 800;
+            color: #fff;
+            background: rgba(0, 7, 22, 0.36);
+            text-shadow: 0 4px 30px rgba(0, 0, 0, 0.75);
+        }
+
+        .camera-countdown.active {
+            display: grid;
+        }
+
+        .camera-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .camera-controls h3 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+
+        .camera-help,
+        .camera-status {
+            color: var(--muted);
+            line-height: 1.55;
+        }
+
+        .camera-status {
+            min-height: 48px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(3, 18, 49, 0.72);
+        }
+
+        .camera-status.error {
+            color: #fecaca;
+            border: 1px solid rgba(220, 38, 38, 0.5);
+        }
+
+        .camera-actions {
+            display: grid;
+            gap: 10px;
+        }
+
+        .camera-actions .btn {
+            min-height: 44px;
+        }
+
+        .camera-offline-mode .interaction-card {
+            display: none;
+        }
+
+        .camera-offline-mode .video-shell:not(.has-custom-size) {
+            width: min(100%, 620px);
+            height: auto;
+            aspect-ratio: 1 / 1;
+        }
+
+        .conversation-layout {
+            display: grid;
+            grid-template-columns: 112px minmax(0, 1fr) 260px;
+            gap: 14px;
+        }
+
+        .conversation-nav {
+            min-height: 100%;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 18px;
+        }
+
+        .nav-rail {
+            display: grid;
+            gap: 14px;
+        }
+
+        .rail-item {
+            width: 100%;
+            min-height: 96px;
+            border: 1px solid rgba(72, 154, 255, 0.24);
+            border-radius: 14px;
+            background: rgba(5, 24, 64, 0.5);
+            color: #a9c4ef;
+            display: grid;
+            place-items: center;
+            gap: 6px;
+            padding: 12px 8px;
+            font-weight: 700;
+        }
+
+        .rail-item.active {
+            color: #dff6ff;
+            border-color: rgba(33, 216, 255, 0.72);
+            background: linear-gradient(145deg, rgba(33, 216, 255, 0.2), rgba(47, 140, 255, 0.14));
+            box-shadow: 0 0 24px rgba(33, 216, 255, 0.18), inset 3px 0 0 rgba(33, 216, 255, 0.92);
+        }
+
+        .rail-item i {
+            font-size: 1.8rem;
+            color: #58c8ff;
+        }
+
+        .rail-controls {
+            display: grid;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .rail-control-btn {
+            width: 100%;
+            min-height: 74px;
+            border-radius: 12px;
+            padding: 10px 8px;
+            font-weight: 800;
+            font-size: 0.86rem;
+            line-height: 1.25;
+            display: grid;
+            place-items: center;
+            gap: 6px;
+            white-space: normal;
+        }
+
+        .rail-control-btn i {
+            font-size: 1.25rem;
+            margin: 0 !important;
+        }
+
+        .conversation-main,
+        .conversation-side {
+            min-width: 0;
+        }
+
+        .conversation-panel {
+            padding: 12px;
+        }
+
+        .conversation-main {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .conversation-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .selected-avatar-summary {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .selected-avatar-thumb {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: linear-gradient(160deg, rgba(33, 216, 255, 0.24), rgba(47, 140, 255, 0.14));
+            flex-shrink: 0;
+        }
+
+        .selected-avatar-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .selected-avatar-meta h2 {
+            margin: 0 0 3px;
+            font-size: 1.08rem;
+            font-weight: 700;
+        }
+
+        .selected-avatar-meta p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .video-viewport-wrap {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            min-width: 0;
+        }
+
+        .video-shell {
+            position: relative;
+            border-radius: 22px;
+            background:
+                linear-gradient(180deg, rgba(64, 113, 203, 0.18), rgba(1, 9, 31, 0.18)),
+                #020816;
+            width: 100%;
+            height: clamp(410px, 54vh, 580px);
+            min-width: min(280px, 100%);
+            min-height: 220px;
+            max-width: 100%;
+            overflow: hidden;
+            padding: 6px;
+            border: 1px solid rgba(72, 154, 255, 0.36);
+            box-shadow: inset 0 0 0 1px rgba(33, 216, 255, 0.12), 0 0 30px rgba(47, 140, 255, 0.16);
+        }
+
+        #video {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            display: block;
+            width: auto;
+            height: auto;
+            max-width: none;
+            max-height: none;
+            object-fit: contain;
+            transform: translate(-50%, -50%) scale(var(--video-scale, 1));
+            transform-origin: center;
+            border-radius: 14px;
+            background: #000;
+        }
+
+        .video-resize-handle {
+            position: absolute;
+            z-index: 6;
+            right: 2px;
+            bottom: 2px;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border: 0;
+            border-radius: 10px 0 14px 0;
+            color: #8ddfff;
+            background: linear-gradient(135deg, transparent 35%, rgba(5, 24, 64, 0.9) 36%);
+            cursor: nwse-resize;
+            touch-action: none;
+            display: grid;
+            place-items: end;
+        }
+
+        .video-resize-handle i {
+            margin: 0 7px 6px 0;
+            font-size: 1rem;
+            pointer-events: none;
+        }
+
+        .video-resize-handle:hover,
+        .video-resize-handle:focus-visible {
+            color: #fff;
+            background: linear-gradient(135deg, transparent 28%, rgba(13, 92, 174, 0.96) 29%);
+        }
+
+        .video-resize-handle:focus-visible {
+            outline: 3px solid var(--cyan);
+            outline-offset: -3px;
+        }
+
+        .video-shell.is-resizing {
+            border-color: var(--cyan);
+            box-shadow: inset 0 0 0 1px rgba(33, 216, 255, 0.5), 0 0 30px rgba(33, 216, 255, 0.24);
+            user-select: none;
+        }
+
+        .video-resize-hint {
+            position: absolute;
+            z-index: 5;
+            right: 42px;
+            bottom: 8px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            color: #cbeeff;
+            background: rgba(3, 18, 49, 0.82);
+            border: 1px solid rgba(33, 216, 255, 0.3);
+            font-size: 0.72rem;
+            line-height: 1.2;
+            pointer-events: none;
+        }
+
+        .video-shell.has-custom-size .video-resize-hint {
+            display: none;
+        }
+
+        .recording-indicator {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(220, 38, 38, 0.9);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .recording-indicator.active {
+            display: inline-flex;
+        }
+
+        .recording-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #fff;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.25; }
+            100% { opacity: 1; }
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 18px;
+        }
+
+        .conversation-panel > .control-grid {
+            display: none;
+        }
+
+        .settings-panel {
+            margin-top: 0;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: rgba(4, 18, 51, 0.82);
+            border: 1px solid rgba(72, 154, 255, 0.2);
+        }
+
+        .settings-panel .form-label {
+            color: #d9e9ff;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .viewport-setting-row {
+            margin-bottom: 8px;
+        }
+
+        .viewport-setting-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .viewport-setting-meta .form-label {
+            margin-bottom: 4px;
+        }
+
+        .viewport-size-status {
+            color: var(--cyan);
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+
+        .viewport-reset-btn {
+            min-height: 36px;
+            padding: 5px 10px;
+            font-size: 0.78rem;
+        }
+
+        .settings-panel .form-check {
+            display: none;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            background: rgba(5, 24, 64, 0.76);
+            color: var(--text);
+            border: 1px solid rgba(72, 154, 255, 0.24);
+            font-weight: 600;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-connected {
+            background: var(--success);
+        }
+
+        .status-disconnected {
+            background: var(--danger);
+        }
+
+        .status-connecting {
+            background: var(--warning);
+        }
+
+        .side-card {
+            padding: 16px;
+            height: 100%;
+        }
+
+        .side-info {
+            display: grid;
+            gap: 16px;
+        }
+
+        .side-info-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 800;
+        }
+
+        .side-info-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .side-info-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 0 0 12px;
+            border-bottom: 1px solid rgba(72, 154, 255, 0.16);
+            color: #b5c9ec;
+        }
+
+        .side-info-row span:first-child {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .side-info-row i {
+            color: #76b8ff;
+            font-size: 1.1rem;
+        }
+
+        .side-tip {
+            padding-top: 4px;
+        }
+
+        .side-tip p {
+            margin: 10px 0 0;
+            color: #a9bce1;
+            line-height: 1.6;
+            font-size: 0.9rem;
+        }
+
+        .nav-tabs {
+            border-bottom: none;
+            gap: 8px;
+        }
+
+        .nav-tabs .nav-link {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            color: var(--muted);
+            background: rgba(5, 24, 64, 0.72);
+            font-weight: 600;
+        }
+
+        .nav-tabs .nav-link.active {
+            background: linear-gradient(135deg, var(--brand), var(--cyan));
+            color: #fff;
+        }
+
+        .tab-content {
+            margin-top: 18px;
+        }
+
+        .asr-container {
+            height: 320px;
+            overflow-y: auto;
+            padding: 14px;
+            background: rgba(3, 15, 42, 0.78);
+            border-radius: 14px;
+            border: 1px solid rgba(72, 154, 255, 0.22);
+            margin-bottom: 16px;
+        }
+
+        .asr-text {
+            margin-bottom: 10px;
+            padding: 12px 14px;
+            background: rgba(9, 30, 75, 0.78);
+            border-radius: 10px;
+            box-shadow: 0 8px 22px rgba(0, 10, 40, 0.16);
+            line-height: 1.55;
+        }
+
+        .user-message {
+            background: rgba(47, 140, 255, 0.16);
+            border-left: 4px solid var(--brand);
+        }
+
+        .system-message {
+            background: rgba(33, 240, 182, 0.12);
+            border-left: 4px solid var(--success);
+        }
+
+        .choice-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .conversation-panel > .choice-panel {
+            padding: 12px 10px 4px;
+            max-width: 1180px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .choice-status {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(3, 15, 42, 0.76);
+            border: 1px solid rgba(72, 154, 255, 0.22);
+        }
+
+        .conversation-panel > .choice-panel .choice-status {
+            display: none;
+        }
+
+        .choice-path {
+            color: var(--muted);
+            font-size: 0.88rem;
+            margin-bottom: 8px;
+        }
+
+        .choice-answer {
+            line-height: 1.55;
+            font-size: 0.96rem;
+        }
+
+        .choice-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            align-items: stretch;
+            column-gap: clamp(76px, 6vw, 132px);
+            width: 100%;
+            overflow: visible;
+        }
+
+        body.choice-selection-mode {
+            background: #000;
+        }
+
+        body.choice-selection-mode .app-shell,
+        body.choice-selection-mode .conversation-layout,
+        body.choice-selection-mode .conversation-main,
+        body.choice-selection-mode .conversation-panel,
+        body.choice-selection-mode .choice-panel {
+            display: contents;
+        }
+
+        body.choice-selection-mode .hero,
+        body.choice-selection-mode .conversation-nav,
+        body.choice-selection-mode .conversation-side,
+        body.choice-selection-mode .conversation-topbar,
+        body.choice-selection-mode .video-viewport-wrap,
+        body.choice-selection-mode .conversation-panel > .control-grid {
+            display: none;
+        }
+
+        body.choice-selection-mode .choice-panel > :not(#choice-options) {
+            display: none;
+        }
+
+        body.choice-selection-mode #choice-options {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(160px, 1fr));
+            place-items: center;
+            align-items: center;
+            gap: clamp(36px, 7vw, 120px);
+            width: 100vw;
+            height: 100vh;
+            padding: clamp(48px, 7vw, 96px);
+            overflow: hidden;
+            background: #000;
+        }
+
+        body.choice-selection-mode #choice-options .choice-btn {
+            width: min(26vw, 300px);
+            height: min(26vw, 300px);
+            min-width: 160px;
+            min-height: 160px;
+            padding: 0;
+            border-width: 0;
+            border-radius: 8px;
+            box-shadow: none;
+        }
+
+        body.choice-selection-mode #choice-options .choice-label,
+        body.choice-selection-mode #choice-options .choice-text {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        body.choice-selection-mode #choice-options .choice-text {
+            padding: 18px;
+            font-size: clamp(1.05rem, 1.5vw, 1.4rem);
+        }
+
+        body.choice-selection-mode #choice-options .choice-number {
+            width: 48px;
+            height: 48px;
+            font-size: 1.75rem;
+        }
+
+        body.choice-selection-mode #choice-options .choice-ssvep-side {
+            display: none;
+        }
+
+        body.choice-display-host #choice-options {
+            display: none;
+        }
+
+        body.choice-display-page .app-shell {
+            max-width: none;
+            padding: 0;
+        }
+
+        .ssvep-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(3, 15, 42, 0.72);
+            border: 1px solid rgba(72, 154, 255, 0.22);
+            flex-wrap: wrap;
+        }
+
+        .ssvep-switches {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .ssvep-toolbar .form-check {
+            min-height: auto;
+            margin-bottom: 0;
+        }
+
+        .ssvep-hint {
+            color: var(--muted);
+            font-size: 0.82rem;
+            line-height: 1.45;
+        }
+
+        .choice-btn {
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            border-radius: 10px;
+            width: clamp(170px, 82%, 220px);
+            justify-self: center;
+            min-width: 0;
+            padding: 16px 20px 14px;
+            border: 1px solid rgba(33, 216, 255, 0.34);
+            background:
+                radial-gradient(circle at 16% 18%, rgba(33, 216, 255, 0.2), transparent 30%),
+                linear-gradient(135deg, rgba(13, 55, 114, 0.88), rgba(7, 24, 68, 0.92));
+            font-weight: 600;
+            color: var(--text);
+            min-height: 118px;
+            box-shadow: 0 0 24px rgba(33, 216, 255, 0.14), inset 0 0 28px rgba(33, 216, 255, 0.08);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .choice-btn::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 8px;
+            background: repeating-linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.98) 0 9px,
+                rgba(47, 140, 255, 0.98) 9px 18px
+            );
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            opacity: 0.96;
+        }
+
+        .choice-btn::after {
+            content: "";
+            position: absolute;
+            inset: 8px;
+            border-radius: 6px;
+            box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.38);
+            pointer-events: none;
+        }
+
+        .choice-btn:hover {
+            transform: translateY(-1px);
+            border-color: rgba(33, 216, 255, 0.7);
+            box-shadow: 0 0 30px rgba(33, 216, 255, 0.22), inset 0 0 28px rgba(33, 216, 255, 0.12);
+        }
+
+        .choice-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .choice-label {
+            isolation: isolate;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 7px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .choice-text {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+            max-width: 100%;
+            line-height: 1.35;
+            font-size: clamp(1rem, 1.28vw, 1.24rem);
+            font-weight: 800;
+            word-break: normal;
+            overflow-wrap: break-word;
+            text-wrap: balance;
+        }
+
+        .choice-number {
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 1px solid rgba(33, 216, 255, 0.72);
+            background: rgba(2, 12, 38, 0.55);
+            font-size: 1.62rem;
+            line-height: 1;
+            color: #dff7ff;
+            text-shadow: 0 0 18px rgba(33, 216, 255, 0.42);
+        }
+
+        .choice-ssvep-side {
+            display: inline-flex;
+            flex-direction: column-reverse;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+
+        .ssvep-frequency-badge {
+            flex-shrink: 0;
+            min-width: 66px;
+            text-align: center;
+            border-radius: 6px;
+            padding: 4px 8px;
+            color: #c9f4ff;
+            background: rgba(33, 216, 255, 0.13);
+            border: 1px solid rgba(33, 216, 255, 0.38);
+            font-size: 0.78rem;
+            font-weight: 800;
+        }
+
+        .ssvep-stimulus {
+            display: none;
+        }
+
+        .ssvep-enabled .choice-btn {
+            will-change: filter;
+        }
+
+        .ssvep-enabled .choice-btn.ssvep-locked {
+            outline: 4px solid rgba(245, 158, 11, 0.36);
+            border-color: var(--warning);
+        }
+
+        .choice-btn:nth-child(2) {
+            border-color: rgba(33, 240, 240, 0.38);
+            background:
+                radial-gradient(circle at 16% 18%, rgba(33, 240, 240, 0.2), transparent 30%),
+                linear-gradient(135deg, rgba(9, 91, 102, 0.86), rgba(6, 30, 68, 0.92));
+        }
+
+        .choice-btn:nth-child(2)::before {
+            background: repeating-linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.98) 0 9px,
+                rgba(33, 240, 126, 0.98) 9px 18px
+            );
+        }
+
+        .choice-btn:nth-child(3) {
+            border-color: rgba(176, 97, 255, 0.5);
+            background:
+                radial-gradient(circle at 16% 18%, rgba(176, 97, 255, 0.24), transparent 30%),
+                linear-gradient(135deg, rgba(69, 25, 116, 0.86), rgba(20, 15, 66, 0.94));
+        }
+
+        .choice-btn:nth-child(3)::before {
+            background: repeating-linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.98) 0 9px,
+                rgba(151, 74, 255, 0.98) 9px 18px
+            );
+        }
+
+        .choice-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .voice-record-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background: var(--brand);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 14px 28px rgba(17, 73, 216, 0.25);
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        .voice-record-btn:hover {
+            transform: translateY(-2px);
+            background: var(--brand-dark);
+        }
+
+        .voice-record-btn i {
+            font-size: 1.55rem;
+        }
+
+        .voice-record-label {
+            text-align: center;
+            color: var(--muted);
+            margin-top: 12px;
+            font-size: 0.92rem;
+        }
+
+        .recording-pulse {
+            animation: pulse 1.4s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+            }
+            70% {
+                box-shadow: 0 0 0 18px rgba(220, 38, 38, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+            }
+        }
+
+        .footer {
+            margin-top: 26px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        @media (max-width: 991px) {
+            .camera-capture-panel.active {
+                grid-template-columns: 1fr;
+            }
+
+            .camera-stage {
+                min-height: 280px;
+            }
+
+            .conversation-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .conversation-nav {
+                min-height: auto;
+                flex-direction: row;
+            }
+
+            .nav-rail {
+                grid-auto-flow: column;
+                grid-auto-columns: minmax(84px, 1fr);
+                width: 100%;
+            }
+
+            .rail-item {
+                min-height: 78px;
+            }
+
+            .choice-grid {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+
+            .choice-btn {
+                width: 100%;
+            }
+        }
+
+        @media (max-height: 920px) and (min-width: 992px) {
+            .app-shell {
+                padding-top: 8px;
+                padding-bottom: 10px;
+            }
+
+            .hero {
+                margin-bottom: 8px;
+            }
+
+            .hero h1 {
+                font-size: 1.45rem;
+            }
+
+            .hero p {
+                font-size: 0.82rem;
+            }
+
+            .conversation-layout {
+                grid-template-columns: 104px minmax(0, 1fr) 240px;
+                gap: 12px;
+            }
+
+            .conversation-main {
+                gap: 10px;
+            }
+
+            .conversation-panel {
+                padding: 10px;
+            }
+
+            .conversation-topbar {
+                margin-bottom: 8px;
+            }
+
+            .video-shell {
+                height: clamp(390px, 50vh, 520px);
+            }
+
+            .settings-panel {
+                margin-top: 8px;
+                padding: 8px 12px;
+            }
+
+            .settings-panel .mb-3 {
+                margin-bottom: 6px !important;
+            }
+
+            .choice-btn {
+                width: clamp(160px, 82%, 205px);
+                min-height: 108px;
+                padding: 12px 16px 10px;
+            }
+
+            .choice-number {
+                width: 34px;
+                height: 34px;
+                font-size: 1.38rem;
+            }
+
+            .rail-item {
+                min-height: 74px;
+                padding: 8px 6px;
+            }
+
+            .rail-control-btn {
+                min-height: 58px;
+            }
+        }
+
+        @media (max-width: 767px) {
+            .app-shell {
+                padding: 20px 14px 28px;
+            }
+
+            .hero {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .selection-header,
+            .conversation-topbar,
+            .selection-actions {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .control-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .video-shell {
+                min-height: 220px;
+            }
+
+            .conversation-nav {
+                display: none;
+            }
+
+            .choice-btn {
+                min-height: 132px;
+                padding: 18px;
+            }
+
+            .choice-number {
+                font-size: 2.6rem;
+            }
+
+            .choice-ssvep-side {
+                flex-basis: 76px;
+            }
+
+            .ssvep-stimulus {
+                width: 62px;
+                height: 62px;
+                flex-basis: 62px;
+            }
+        }
+
+        /* 对话准备页：连接、模型和分屏都围绕画面显示；开始对话后才进入全屏 */
+        .conversation-prep {
+            display: block;
+            margin-bottom: 16px;
+        }
+        .conversation-prep-controls {
+            display: grid;
+            grid-template-columns: minmax(130px, 0.9fr) minmax(280px, 1.8fr) minmax(130px, 0.9fr) minmax(140px, 1fr);
+            align-items: stretch;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .conversation-prep-controls > .btn {
+            width: 100%;
+            min-height: 46px;
+        }
+        .conversation-model-control {
+            min-width: 0;
+            padding: 8px 10px;
+            border: 1px solid rgba(105, 180, 255, 0.22);
+            border-radius: 10px;
+            background: rgba(8, 28, 74, 0.42);
+        }
+        .choice-story-text {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 18px 24px;
+            border: 1px solid rgba(105, 180, 255, 0.25);
+            border-radius: 14px;
+            background: rgba(8, 28, 74, 0.7);
+            color: #eff7ff;
+            white-space: pre-wrap;
+            line-height: 1.7;
+            font-size: clamp(1rem, 1.6vw, 1.3rem);
+            max-height: 40vh;
+            overflow-y: auto;
+        }
+        body:not(.stage-mode) #conversation-page .stage-fullscreen {
+            height: auto;
+            min-height: 0;
+            padding: 16px;
+            background: rgba(3, 15, 40, 0.72);
+            border: 1px solid rgba(105, 180, 255, 0.22);
+            border-radius: 18px;
+            overflow: visible;
+        }
+        body:not(.stage-mode) #conversation-page .stage-viewport-wrap {
+            min-height: min(58vh, 620px);
+        }
+        body:not(.stage-mode) #conversation-page .stage-video-shell {
+            position: relative !important;
+            inset: auto !important;
+            width: 100% !important;
+            height: min(58vh, 620px) !important;
+            border-radius: 14px !important;
+        }
+        body:not(.stage-mode) #conversation-page .stage-video-shell video {
+            position: absolute !important;
+            inset: 0 !important;
+            border-radius: 14px;
+        }
+        body:not(.stage-mode) #conversation-page .stage-video-meta,
+        body:not(.stage-mode) #conversation-page .stage-side-info,
+        body:not(.stage-mode) #conversation-page .stage-back-btn {
+            position: static;
+            margin-top: 12px;
+        }
+        body:not(.stage-mode) #conversation-page .stage-video-meta {
+            width: fit-content;
+        }
+        body:not(.stage-mode) #conversation-page .stage-side-info {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            color: #dfefff;
+        }
+        body:not(.stage-mode) #conversation-page .stage-back-btn {
+            justify-content: flex-end;
+        }
+        body.stage-mode .conversation-prep { display: none; }
+        @media (max-width: 900px) {
+            .conversation-prep-controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+    <style>
+        /* ===================== 三页布局：控制台 / 对话全屏 / 选项分屏 ===================== */
+        .hero-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+        .hero-nav-btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 14px; border-radius: 12px;
+            border: 1px solid rgba(72, 154, 255, 0.35);
+            background: rgba(8, 28, 74, 0.7); color: #cfe6ff;
+            font-weight: 700; font-size: 0.9rem; cursor: pointer;
+        }
+        .hero-nav-btn:hover { border-color: rgba(33, 216, 255, 0.7); color: #fff; }
+        .hero-nav-btn.active {
+            background: linear-gradient(145deg, rgba(33, 216, 255, 0.22), rgba(47, 140, 255, 0.16));
+            border-color: rgba(33, 216, 255, 0.8); color: #fff;
+        }
+        /* 对话和分屏从控制台进入，不再与游戏选择一起堆在右上角 */
+        #nav-btn-games,
+        #nav-btn-stage,
+        #nav-btn-choices {
+            display: none;
+        }
+        .console-page {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 14px;
+        }
+        /* 控制台四个栏目统一改为上下排列，避免宽屏时横向挤在一排 */
+        .console-page {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .console-page .console-card {
+            width: 100%;
+        }
+        .console-card { padding: 16px; }
+        .console-card-wide { grid-column: 1 / -1; }
+        .console-title {
+            font-size: 1.05rem; font-weight: 800; margin-bottom: 12px;
+            display: flex; align-items: center; gap: 8px; color: #dff2ff;
+        }
+        .console-title i { color: #58c8ff; }
+        .console-control-group {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+        }
+        .console-btn {
+            min-height: 66px; border-radius: 12px; font-weight: 800;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 6px; white-space: normal;
+        }
+        .console-btn i { font-size: 1.2rem; }
+        .console-chat-grid {
+            display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px;
+        }
+        .console-chat-log { max-height: 220px; overflow-y: auto; }
+
+        body.stage-mode { background: #000; }
+        body.stage-mode .app-shell { padding: 0; max-width: none; }
+        body.stage-mode .hero, body.stage-mode .footer { display: none; }
+        .stage-page.active { display: block; }
+        .stage-fullscreen {
+            position: relative; width: 100%; height: 100vh;
+            background: #000; overflow: hidden;
+        }
+        .stage-video-shell {
+            position: absolute !important; inset: 0 !important;
+            width: 100% !important; height: 100% !important;
+            max-width: none !important; max-height: none !important;
+            aspect-ratio: auto !important; border: 0 !important;
+            border-radius: 0 !important; background: #000 !important;
+            box-shadow: none !important;
+        }
+        .stage-video-shell video {
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            max-width: none !important;
+            max-height: none !important;
+            object-fit: contain !important;
+            object-position: center center !important;
+            transform: none !important;
+            margin: 0 !important;
+        }
+        .stage-video-shell .video-resize-handle,
+        .stage-video-shell .video-resize-hint { display: none !important; }
+        .stage-video-meta {
+            position: absolute; left: 16px; top: 16px;
+            display: flex; align-items: center; gap: 10px;
+            padding: 6px 12px 6px 6px; border-radius: 999px;
+            background: rgba(4, 14, 36, 0.66); backdrop-filter: blur(6px);
+            font-size: 0.85rem; color: #dfefff; z-index: 5;
+        }
+        .stage-video-meta img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+        .stage-back-btn {
+            position: absolute; right: 16px; bottom: 16px;
+            display: flex; gap: 8px; z-index: 5;
+        }
+        .choices-only-page {
+            min-height: 100vh; padding: clamp(20px, 3vw, 40px);
+            display: flex; flex-direction: column; gap: 16px;
+        }
+        .choices-only-page .choice-grid { flex: 1; place-items: center; }
+        .choices-only-page .ssvep-toolbar { justify-content: space-between; }
+        @media (max-width: 900px) {
+            .console-control-group { grid-template-columns: 1fr; }
+            .console-chat-grid { grid-template-columns: 1fr; }
+        }
+
+        /* ---------- 初始页：角色网格（自适应 4 列） ---------- */
+        .avatar-grid {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) !important;
+            gap: 16px !important;
+            justify-content: stretch !important;
+        }
+        .avatar-preview { position: relative; aspect-ratio: 4 / 3; }
+        .avatar-preview img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+        .avatar-card-body { padding: 12px 14px 14px; }
+        .avatar-card-body p { min-height: 0; font-size: 0.85rem; }
+
+        /* ---------- 初始页：游戏入口 ---------- */
+        .game-section { margin-top: 22px; }
+        .game-section-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 1.15rem; font-weight: 800; color: #e6f3ff; }
+        .game-section-title i { color: #58c8ff; }
+        .game-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+        .game-card {
+            position: relative; display: block; padding: 0; text-align: left; cursor: pointer;
+            border: 1px solid rgba(72, 154, 255, 0.32); border-radius: 22px; overflow: hidden;
+            background: #041334; transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .game-card:hover { transform: translateY(-4px); border-color: rgba(33, 216, 255, 0.7); box-shadow: 0 18px 38px rgba(17, 73, 216, 0.28); }
+        .game-card.selected { border-color: rgba(33, 216, 255, 0.9); box-shadow: 0 0 0 4px rgba(33, 216, 255, 0.15), 0 18px 38px rgba(17, 73, 216, 0.3); }
+        .game-card-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+        .game-card-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s ease; }
+        .game-card:hover .game-card-media img { transform: scale(1.04); }
+        .game-card-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(2, 10, 30, 0.85) 100%); }
+        .game-card-body { position: relative; padding: 14px 18px 18px; margin-top: -34px; }
+        .game-card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .game-card-title h3 { margin: 0; font-size: 1.1rem; font-weight: 800; color: #fff; }
+        .game-card-body p { margin: 6px 0 0; color: #a9c4ef; font-size: 0.85rem; }
+        .game-tag { font-size: 0.72rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; color: #04121f; background: linear-gradient(135deg, #21d8ff, #2f8cff); }
+
+        /* ---------- 对话全屏页 ---------- */
+        .stage-viewport-wrap { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+        .stage-side-info {
+            position: absolute; right: 16px; top: 16px; z-index: 5; display: grid; gap: 8px;
+            padding: 12px 14px; border-radius: 14px; background: rgba(4, 14, 36, 0.66);
+            backdrop-filter: blur(6px); font-size: 0.82rem; color: #cfdffb; min-width: 176px;
+        }
+        .stage-info-row { display: flex; justify-content: space-between; gap: 14px; }
+        .stage-info-row strong { color: #fff; }
+        .stage-back-btn .btn { backdrop-filter: blur(6px); background-color: rgba(4, 14, 36, 0.6); }
+
+        /* ---------- 初始页：角色网格（自适应 4 列） ---------- */
+        .avatar-grid {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) !important;
+            gap: 16px !important;
+            justify-content: stretch !important;
+        }
+        .avatar-preview { aspect-ratio: 4 / 3; }
+        .avatar-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: top center;
+        }
+        .avatar-card-body { padding: 12px 14px 14px; }
+        .avatar-card-body p { min-height: 0; font-size: 0.85rem; }
+
+        /* ---------- 初始页：游戏入口 ---------- */
+        .game-section { margin-top: 22px; }
+        .game-section-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 14px;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #e6f3ff;
+        }
+        .game-section-title i { color: #58c8ff; }
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 18px;
+        }
+        .game-card {
+            position: relative;
+            display: block;
+            padding: 0;
+            border: 1px solid rgba(72, 154, 255, 0.32);
+            border-radius: 22px;
+            overflow: hidden;
+            background: #041334;
+            cursor: pointer;
+            text-align: left;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .game-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(33, 216, 255, 0.7);
+            box-shadow: 0 18px 38px rgba(17, 73, 216, 0.28);
+        }
+        .game-card.selected {
+            border-color: rgba(33, 216, 255, 0.9);
+            box-shadow: 0 0 0 4px rgba(33, 216, 255, 0.15), 0 18px 38px rgba(17, 73, 216, 0.3);
+        }
+        .game-card-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+        .game-card-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.3s ease;
+        }
+        .game-card:hover .game-card-media img { transform: scale(1.04); }
+        .game-card-media::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, transparent 40%, rgba(2, 10, 30, 0.85) 100%);
+        }
+        .game-card-body {
+            position: relative;
+            padding: 14px 18px 18px;
+            margin-top: -34px;
+        }
+        .game-card-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .game-card-title h3 { margin: 0; font-size: 1.1rem; font-weight: 800; color: #fff; }
+        .game-card-body p { margin: 6px 0 0; color: #a9c4ef; font-size: 0.85rem; }
+        .game-tag {
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            color: #04121f;
+            background: linear-gradient(135deg, #21d8ff, #2f8cff);
+        }
+
+        /* ---------- 对话全屏页 ---------- */
+        .stage-viewport-wrap {
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .stage-side-info {
+            position: absolute;
+            right: 16px;
+            top: 16px;
+            z-index: 5;
+            display: grid;
+            gap: 8px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(4, 14, 36, 0.66);
+            backdrop-filter: blur(6px);
+            font-size: 0.82rem;
+            color: #cfdffb;
+            min-width: 176px;
+        }
+        .stage-info-row { display: flex; justify-content: space-between; gap: 14px; }
+        .stage-info-row strong { color: #fff; }
+        .stage-back-btn .btn { backdrop-filter: blur(6px); background-color: rgba(4, 14, 36, 0.6); }
+
+        .game-first { margin-top: 0 !important; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid rgba(72, 154, 255, 0.22); }
+
+        /* ---------- 第一页：游戏选择 ---------- */
+        .lobby-panel { padding: 28px; }
+        .lobby-header { margin-bottom: 20px; }
+        .lobby-header h2 { margin: 0 0 8px; font-size: 1.65rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+        .lobby-header h2 i { color: #58c8ff; }
+        .lobby-header p { margin: 0; color: var(--muted); }
+        .lobby-actions { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 22px; flex-wrap: wrap; }
+
+        /* ---------- 第二页：角色选择（上下结构） ---------- */
+        .selection-stack { display: flex; flex-direction: column; gap: 16px; }
+        .selection-stack .camera-capture-panel.active { width: 100%; }
+
+        /* 图片区域跟随原图比例，避免固定比例导致图片被裁剪 */
+        .game-card-media,
+        .avatar-preview {
+            aspect-ratio: auto !important;
+            height: auto !important;
+        }
+        .game-card-media img,
+        .avatar-preview img {
+            width: 100% !important;
+            height: auto !important;
+            aspect-ratio: auto !important;
+            object-fit: contain !important;
+            display: block;
+        }
+
+        /* 游戏选择页：两张图片并排，并在当前视口内等比缩小 */
+        .game-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
+        }
+        .game-card-media {
+            /* 减去页面标题、说明、操作按钮和上下内边距后，剩余空间给图片 */
+            height: clamp(240px, calc(100vh - 430px), 470px) !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .game-card-media img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: contain !important;
+        }
+        /* 游戏选择页占满首屏，图片填充标题和操作区之外的全部空间 */
+        #game-select-page {
+            min-height: calc(100vh - 88px);
+        }
+        #game-select-page .lobby-panel {
+            height: calc(100vh - 88px);
+            display: flex;
+            flex-direction: column;
+            padding-top: 20px;
+            padding-bottom: 20px;
+        }
+        #game-select-page .game-grid {
+            display: flex;
+            flex: 1 1 auto;
+            min-height: 0;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(28px, 4vw, 56px);
+        }
+        #game-select-page .game-card {
+            display: block;
+            position: relative;
+            min-height: 0;
+            flex: 0 1 min(40vw, 430px);
+            width: min(40vw, 430px);
+        }
+        #game-select-page .game-card-media {
+            flex: 0 0 auto;
+            aspect-ratio: auto;
+            height: auto !important;
+            display: block;
+        }
+        #game-select-page .game-card-media img {
+            width: 100% !important;
+            height: auto !important;
+            object-fit: contain !important;
+        }
+
+        /* 角色选择页：放松卡片密度，避免内容过于拥挤 */
+        #avatar-selection-page .selection-panel {
+            padding: clamp(28px, 3vw, 42px);
+        }
+        #avatar-selection-page .selection-header {
+            margin-bottom: 30px;
+            gap: 28px;
+        }
+        #avatar-selection-page .avatar-grid {
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)) !important;
+            gap: 26px !important;
+        }
+        #avatar-selection-page .avatar-card-body {
+            padding: 18px 20px 22px;
+        }
+        #avatar-selection-page .avatar-card-title {
+            margin-bottom: 10px;
+        }
+        #avatar-selection-page .avatar-card-body p {
+            line-height: 1.7;
+        }
+        #avatar-selection-page .avatar-preview {
+            aspect-ratio: 1 / 1 !important;
+            height: auto !important;
+            overflow: hidden;
+        }
+        .console-avatar-grid {
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+            gap: 20px !important;
+        }
+        #avatar-selection-page .avatar-preview img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            object-position: top center;
+        }
+        /* 时光对语直接进入图片入口，不显示人物选择相关区域 */
+        #avatar-selection-page.photo-only-mode .selection-panel,
+        #avatar-selection-page.photo-only-mode #llm-settings-panel,
+        #avatar-selection-page.photo-only-mode .selection-actions {
+            display: none !important;
+        }
+        #avatar-selection-page.photo-only-mode .selection-stack {
+            min-height: calc(100vh - 110px);
+        }
+        #avatar-selection-page.photo-only-mode .camera-capture-panel.active {
+            min-height: calc(100vh - 110px);
+            align-items: center;
+        }
+        #game-select-page .game-card-body {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 2;
+            margin-top: 0;
+            background: linear-gradient(180deg, transparent 0%, rgba(2, 10, 30, 0.88) 42%);
+        }
+        @media (max-width: 760px) {
+            .game-grid {
+                grid-template-columns: 1fr;
+            }
+            #game-select-page .game-grid {
+                flex-direction: column;
+            }
+            #game-select-page .game-card {
+                width: min(78vw, 360px);
+                flex-basis: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <div class="hero">
+            <div>
+                <h1>数字人模型DEMO</h1>
+                <p>先选择角色，再进入专属数字人对话界面。</p>
+            </div>
+            <div class="hero-badge">
+                <i class="bi bi-broadcast-pin"></i>
+                <span>SSVEP 视觉选择模式</span>
+            </div>
+            <nav class="hero-nav">
+                <button type="button" class="hero-nav-btn" id="nav-btn-games">
+                    <i class="bi bi-controller"></i><span>游戏选择</span>
+                </button>
+                <button type="button" class="hero-nav-btn" id="nav-btn-console">
+                    <i class="bi bi-sliders"></i><span>控制台</span>
+                </button>
+                <button type="button" class="hero-nav-btn" id="nav-btn-stage">
+                    <i class="bi bi-person-video2"></i><span>对话</span>
+                </button>
+                <button type="button" class="hero-nav-btn" id="nav-btn-choices">
+                    <i class="bi bi-layout-split"></i><span>选项分屏</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- ===================== 第一页：游戏选择 ===================== -->
+        <section id="game-select-page" class="page-panel active">
+            <div class="card-panel lobby-panel">
+                <div class="lobby-header">
+                    <h2><i class="bi bi-controller"></i> 选择要玩的互动</h2>
+                    <p>先选一种玩法，再挑选数字人角色开始对话。</p>
+                </div>
+                <div class="game-grid" id="game-grid">
+                    <button class="game-card" type="button" data-game-id="age">
+                        <div class="game-card-media">
+                            <img src="/assets/age.png" alt="时光对语" data-fallback="">
+                        </div>
+                        <div class="game-card-body">
+                            <div class="game-card-title">
+                                <h3>时光对语</h3>
+                                <span class="game-tag">游戏 1</span>
+                            </div>
+                            <p>跨越时空，和不同年纪的自己对话</p>
+                        </div>
+                    </button>
+                    <button class="game-card" type="button" data-game-id="dynasty">
+                        <div class="game-card-media">
+                            <img src="/assets/dynasty.png" alt="史境寻声" data-fallback="">
+                        </div>
+                        <div class="game-card-body">
+                            <div class="game-card-title">
+                                <h3>史境寻声</h3>
+                                <span class="game-tag">游戏 2</span>
+                            </div>
+                            <p>有沉浸式走进历史，和古人交谈</p>
+                        </div>
+                    </button>
+                </div>
+                <div class="selection-note mt-3" id="game-note">选择一个小游戏，然后进入角色选择。</div>
+                <div class="lobby-actions">
+                    <button class="btn btn-outline-light" id="game-skip-btn">跳过，进入控制台</button>
+                    <button class="btn btn-primary btn-lg px-4" id="game-next-btn" disabled>
+                        <i class="bi bi-arrow-right-circle me-2"></i>进入控制台
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== 第二页：角色选择（上下结构） ===================== -->
+        <section id="avatar-selection-page" class="page-panel">
+            <div class="selection-stack">
+                <div class="card-panel selection-panel">
+                    <div class="selection-header">
+                        <div>
+                            <h2>选择你要交谈的数字人</h2>
+                            <p>点击角色卡片进行选择，然后进入对话页面开始连接。</p>
+                        </div>
+                        <div class="selection-note" id="selection-note">当前未选择角色</div>
+                    </div>
+                    <div class="selection-note mt-2" id="selected-game-note">当前玩法：未选择</div>
+                    <div class="avatar-grid" id="avatar-grid"></div>
+                </div>
+                <div class="card-panel mt-4 p-3" id="llm-settings-panel">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div>
+                            <h3 class="mb-1">大模型对话</h3>
+                            <p class="selection-note mb-0">开启后，聊天输入会交给所选模型生成并播报。</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="llm-enabled">
+                                <label class="form-check-label" for="llm-enabled">接入大模型</label>
+                            </div>
+                            <label class="visually-hidden" for="llm-model">选择大模型</label>
+                            <select class="form-select" id="llm-model" style="min-width: 190px;" disabled>
+                                <option value="deepseek-chat">DeepSeek Chat</option>
+                                <option value="deepseek-reasoner">DeepSeek Reasoner</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="llm-refresh">刷新模型</button>
+                        </div>
+                    </div>
+                    <div class="selection-note mt-2" id="llm-settings-note">当前使用预制选项对话。</div>
+                </div>
+
+                <section class="camera-capture-panel" id="camera-capture-panel" aria-labelledby="camera-capture-title">
+                    <div class="camera-stage">
+                        <video id="camera-preview" autoplay muted playsinline aria-label="摄像头镜像预览"></video>
+                        <img id="camera-photo-preview" alt="待上传的人像照片" hidden>
+                        <div class="camera-guide" id="camera-guide" aria-hidden="true"></div>
+                        <div class="camera-countdown" id="camera-countdown" aria-live="assertive"></div>
+                    </div>
+                    <div class="camera-controls">
+                        <h3 id="camera-capture-title">自拍或上传当前会话人像</h3>
+                        <div class="camera-help">
+                            可使用摄像头自拍，也可上传 JPEG、PNG 或 WebP 图片。请确保画面中只有一张清晰正脸，并完整露出头部和肩部。
+                        </div>
+                        <fieldset>
+                            <legend class="form-label mb-2">选择离线缓存音色</legend>
+                            <div class="d-flex gap-3 flex-wrap">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="camera-voice-group" id="camera-voice-female" value="female" checked>
+                                    <label class="form-check-label" for="camera-voice-female">女声</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="camera-voice-group" id="camera-voice-male" value="male">
+                                    <label class="form-check-label" for="camera-voice-male">男声</label>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <div class="camera-status" id="camera-status" role="status" aria-live="polite">正在请求摄像头权限…</div>
+                        <div class="camera-actions">
+                            <button type="button" class="btn btn-outline-info" id="camera-upload-image">
+                                <i class="bi bi-upload me-1"></i>选择本地图片
+                            </button>
+                            <input type="file" id="camera-upload-input" accept="image/jpeg,image/png,image/webp" hidden>
+                            <button type="button" class="btn btn-primary" id="camera-take-photo" disabled>
+                                <i class="bi bi-camera me-1"></i>3 秒后拍照
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" id="camera-retake" hidden>
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>重拍
+                            </button>
+                            <button type="button" class="btn btn-success" id="camera-confirm" hidden>
+                                <i class="bi bi-check-circle me-1"></i>确认并开始离线对话
+                            </button>
+                            <button type="button" class="btn btn-outline-light" id="camera-cancel">
+                                取消
+                            </button>
+                        </div>
+                    </div>
+                    <canvas id="camera-canvas" hidden></canvas>
+                </section>
+
+                <div class="selection-actions">
+                    <button class="btn btn-outline-light" id="selection-back-btn">
+                        <i class="bi bi-arrow-left me-1"></i>返回控制台
+                    </button>
+                    <button class="btn btn-primary btn-lg px-4" id="enter-chat-btn" disabled>
+                        <i class="bi bi-arrow-right-circle me-2"></i>进入对话
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== 控制台页：所有按钮 ===================== -->
+        <section id="console-page" class="page-panel">
+            <div class="console-page">
+                <div class="card-panel console-card">
+                    <h2 class="console-title"><i class="bi bi-play-circle"></i> 连接与录制</h2>
+                    <div class="console-control-group">
+                        <button class="btn btn-primary console-btn" id="start">
+                            <i class="bi bi-play-fill"></i><span>开始连接</span>
+                        </button>
+                        <button class="btn btn-danger console-btn" id="stop" style="display:none;">
+                            <i class="bi bi-stop-fill"></i><span>停止连接</span>
+                        </button>
+                        <button class="btn btn-outline-primary console-btn" id="btn_start_record">
+                            <i class="bi bi-record-fill"></i><span>开始录制</span>
+                        </button>
+                        <button class="btn btn-outline-danger console-btn" id="btn_stop_record" disabled>
+                            <i class="bi bi-stop-fill"></i><span>停止录制</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card-panel console-card">
+                    <h2 class="console-title"><i class="bi bi-diagram-3"></i> 对话流程</h2>
+                    <div class="console-control-group">
+                        <button type="button" class="btn btn-primary console-btn" id="choice-init-btn">
+                            <i class="bi bi-play-circle"></i><span>开始选项对话</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-primary console-btn" id="choice-reset-btn">
+                            <i class="bi bi-arrow-clockwise"></i><span>重新开始</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-info console-btn" id="console-choices-btn">
+                            <i class="bi bi-layout-split"></i><span>选项分屏</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-light console-btn" id="console-stage-btn">
+                            <i class="bi bi-person-video2"></i><span>对话画面</span>
+                        </button>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="ssvep-toggle">
+                        <label class="form-check-label" for="ssvep-toggle">SSVEP 闪烁选择</label>
+                    </div>
+                    <div class="ssvep-hint" id="ssvep-status">关闭时按普通按钮选择；开启后选项刺激块按 LUT 正弦亮度闪烁。</div>
+                    <div class="selection-note mt-2" id="choice-note">系统会优先返回文本和选项，并在后台尽量提前准备下一轮音频。</div>
+                    <div class="selection-note mt-1" id="choice-llm-hint">
+                        提示：<b>未接入大模型</b>时，这里播报预制脚本；<b>接入大模型</b>后，每一句台词都由所选模型现场生成（实时 TTS 播报，首句会比预制慢 1~3 秒）。
+                    </div>
+                    <div class="choice-status mt-2">
+                        <div class="choice-path" id="choice-path">当前路径：未初始化</div>
+                        <div class="choice-answer" id="choice-answer">点击“开始连接”后，可以在这里使用三选一的引导式对话。</div>
+                    </div>
+                </div>
+
+                <div class="card-panel console-card" >
+                    <h2 class="console-title"><i class="bi bi-aspect-ratio"></i> 网络</h2>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="use-stun">
+                        <label class="form-check-label" for="use-stun">启用 STUN 网络穿透</label>
+                    </div>
+                </div>
+
+                <!-- 聊天 / 播报 与 画面 控件已按需求移除，输入/选择逻辑仍在页面隐藏区 -->
+            </div>
+        </section>
+
+        <!-- ===================== 对话页：人物占满整页 ===================== -->
+        <section id="conversation-page" class="page-panel stage-page">
+            <div class="conversation-prep card-panel" id="conversation-prep">
+                <div>
+                    <h2 class="console-title mb-1"><i class="bi bi-chat-square-text"></i> 对话准备</h2>
+                    <div class="selection-note" id="conversation-avatar-note">当前角色：未选择</div>
+                </div>
+                <div class="conversation-prep-controls">
+                    <button type="button" class="btn btn-primary" id="conversation-connect-btn">
+                        <i class="bi bi-link-45deg me-1"></i>连接
+                    </button>
+                    <div class="conversation-model-control">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" id="llm-enabled-live">
+                            <label class="form-check-label" for="llm-enabled-live">接入大模型</label>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <select class="form-select form-select-sm" id="llm-model-live" disabled>
+                                <option value="">（模型列表加载中）</option>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="llm-refresh-live">刷新</button>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-info" id="conversation-choices-btn">
+                        <i class="bi bi-layout-split me-1"></i>分屏
+                    </button>
+                    <button type="button" class="btn btn-success" id="conversation-start-btn">
+                        <i class="bi bi-play-fill me-1"></i>开始对话
+                    </button>
+                </div>
+                <div class="selection-note" id="llm-live-note">未接入：使用预制选项对话</div>
+            </div>
+            <div class="stage-fullscreen" id="stage-fullscreen">
+                <div class="video-viewport-wrap stage-viewport-wrap" id="video-viewport-wrap">
+                    <div class="video-shell stage-video-shell" id="video-viewport">
+                        <video id="video" autoplay playsinline></video>
+                        <audio id="audio" autoplay></audio>
+                        <div class="recording-indicator" id="recording-indicator">
+                            <span class="recording-dot"></span>
+                            <span>录音中</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="stage-video-meta">
+                    <img id="selected-avatar-image" alt="当前角色">
+                    <span id="selected-avatar-name">未选择角色</span>
+                    <span class="status-pill">
+                        <span class="status-indicator status-disconnected" id="connection-status"></span>
+                        <span id="status-text">未连接</span>
+                    </span>
+                </div>
+                <div class="stage-side-info">
+                    <div class="stage-info-row">
+                        <span><i class="bi bi-chat-square-dots"></i> 对话轮次</span>
+                        <strong id="side-round">1 / 10</strong>
+                    </div>
+                    <div class="stage-info-row">
+                        <span><i class="bi bi-person"></i> 数字人</span>
+                        <strong id="side-avatar-name">未选择</strong>
+                    </div>
+                    <div class="stage-info-row">
+                        <span><i class="bi bi-clock"></i> 对话时长</span>
+                        <strong id="side-duration">00:00:00</strong>
+                    </div>
+                </div>
+                <div class="stage-back-btn">
+                    <button type="button" class="btn btn-outline-light btn-sm" id="stage-back-btn">
+                        <i class="bi bi-sliders me-1"></i>控制台
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm" id="stage-selection-btn">
+                        <i class="bi bi-grid me-1"></i>选角
+                    </button>
+                    <button type="button" class="btn btn-outline-info btn-sm" id="stage-choices-btn">
+                        <i class="bi bi-layout-split me-1"></i>选项分屏
+                    </button>
+                </div>
+            </div>
+            <!-- 隐藏锚点：脚本会写入这些 id -->
+            <p class="visually-hidden">
+                <span id="video-viewport-height-value">自动</span>
+                <span id="video-viewport-size">自动尺寸</span>
+                <span id="selected-avatar-description">请选择角色后开始对话。</span>
+                <span id="video-viewport-reset"></span>
+            </p>
+        </section>
+
+        <!-- ===================== 选项分屏页 ===================== -->
+        <section id="choices-page" class="page-panel stage-page">
+            <div class="choice-panel choices-only-page">
+                <div class="ssvep-toolbar">
+                    <div class="ssvep-switches">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="ssvep-toggle-mirror">
+                            <label class="form-check-label" for="ssvep-toggle-mirror">SSVEP 闪烁选择</label>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-light btn-sm" id="choices-stage-btn">
+                            <i class="bi bi-person-video2 me-1"></i>对话画面
+                        </button>
+                        <button type="button" class="btn btn-outline-light btn-sm" id="choices-console-btn">
+                            <i class="bi bi-sliders me-1"></i>控制台
+                        </button>
+                    </div>
+                </div>
+                <div class="choice-story-text" id="choice-story-text" style="display:none" aria-live="polite"></div>
+                <div class="choice-grid" id="choice-options"></div>
+                <div class="selection-note text-center" id="choice-note-mirror">等待选项对话开始…</div>
+            </div>
+        </section>
+
+
+
+        <!-- 隐藏保留的元素：脚本仍会读写这些 id（聊天发送、播报、重新选角、画面缩放），但不显示 -->
+        <div class="visually-hidden" aria-hidden="true">
+            <div id="chat-messages">
+                <div class="asr-text system-message" id="chat-welcome-message">系统：就绪</div>
+            </div>
+            <form id="chat-form">
+                <textarea id="chat-message"></textarea>
+                <button type="submit" id="chat-send-hidden"></button>
+            </form>
+            <form id="echo-form">
+                <textarea id="message"></textarea>
+                <button type="submit"></button>
+            </form>
+            <button type="button" id="back-to-selection-btn">重新选角</button>
+            <input type="range" id="video-size-slider" min="50" max="150" value="100">
+            <span id="video-size-value">100%</span>
+        </div>
+
+        <div class="footer">  </div>
+    </div>
+
+    <input type="hidden" id="sessionid" value="0">
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="srs.sdk.js"></script>
+    <script src="client.js?v=20261213-zhuge-story"></script>
+    <script src="vendor/bootstrap-lite.js"></script>
+
+
+
+
+
+</body>
+</html>

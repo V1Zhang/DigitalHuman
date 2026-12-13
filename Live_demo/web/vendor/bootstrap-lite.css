@@ -1,0 +1,207 @@
+/*!
+ * bootstrap-lite.css — 本地兜底样式（无网络时替代 Bootstrap 5 CDN）
+ * 只实现 dashboard.html 实际用到的 Bootstrap 类，覆盖：布局工具类、按钮、
+ * 表单控件、开关、标签页、图标占位。CDN 可用时仍建议保留真实 Bootstrap。
+ */
+
+/* ---------- 布局工具类 ---------- */
+.d-flex { display: flex !important; }
+.flex-wrap { flex-wrap: wrap !important; }
+.justify-content-between { justify-content: space-between !important; }
+.align-items-center { align-items: center !important; }
+.w-100 { width: 100% !important; }
+.gap-2 { gap: 0.5rem !important; }
+.gap-3 { gap: 1rem !important; }
+.mb-0 { margin-bottom: 0 !important; }
+.mb-1 { margin-bottom: 0.25rem !important; }
+.mb-2 { margin-bottom: 0.5rem !important; }
+.mb-3 { margin-bottom: 1rem !important; }
+.mt-1 { margin-top: 0.25rem !important; }
+.mt-2 { margin-top: 0.5rem !important; }
+.mt-4 { margin-top: 1.5rem !important; }
+.me-1 { margin-right: 0.25rem !important; }
+.me-2 { margin-right: 0.5rem !important; }
+.p-3 { padding: 1rem !important; }
+.px-4 { padding-right: 1.5rem !important; padding-left: 1.5rem !important; }
+.visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+/* ---------- 按钮 ---------- */
+.btn {
+    display: inline-block;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    vertical-align: middle;
+    cursor: pointer;
+    user-select: none;
+    transition: color .15s ease-in-out, background-color .15s ease-in-out,
+                border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+}
+.btn:focus-visible { outline: 0; box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, .25); }
+.btn:disabled, .btn.disabled { opacity: .65; pointer-events: none; }
+.btn-sm { padding: 0.25rem 0.5rem; font-size: .875rem; border-radius: 0.25rem; }
+.btn-lg { padding: 0.5rem 1rem; font-size: 1.25rem; border-radius: 0.5rem; }
+
+.btn-primary { color: #fff; background-color: #0d6efd; border-color: #0d6efd; }
+.btn-primary:hover { background-color: #0b5ed7; border-color: #0a58ca; }
+.btn-success { color: #fff; background-color: #198754; border-color: #198754; }
+.btn-success:hover { background-color: #157347; border-color: #146c43; }
+.btn-danger { color: #fff; background-color: #dc3545; border-color: #dc3545; }
+.btn-danger:hover { background-color: #bb2d3b; border-color: #b02a37; }
+
+.btn-outline-primary { color: #0d6efd; border-color: #0d6efd; background-color: transparent; }
+.btn-outline-primary:hover { color: #fff; background-color: #0d6efd; }
+.btn-outline-secondary { color: #6c757d; border-color: #6c757d; background-color: transparent; }
+.btn-outline-secondary:hover { color: #fff; background-color: #6c757d; }
+.btn-outline-danger { color: #dc3545; border-color: #dc3545; background-color: transparent; }
+.btn-outline-danger:hover { color: #fff; background-color: #dc3545; }
+.btn-outline-info { color: #0dcaf0; border-color: #0dcaf0; background-color: transparent; }
+.btn-outline-info:hover { color: #000; background-color: #0dcaf0; }
+.btn-outline-light { color: #f8f9fa; border-color: #f8f9fa; background-color: transparent; }
+.btn-outline-light:hover { color: #000; background-color: #f8f9fa; }
+
+/* ---------- 表单 ---------- */
+.form-label { margin-bottom: 0.5rem; display: inline-block; }
+.form-control, .form-select {
+    display: block;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: #dfe9ff;
+    background-color: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(120, 170, 255, .35);
+    border-radius: 0.375rem;
+    transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+}
+.form-control:focus, .form-select:focus {
+    outline: 0;
+    border-color: #4d9bff;
+    box-shadow: 0 0 0 0.2rem rgba(77, 155, 255, .25);
+}
+.form-control::placeholder { color: #8aa2cf; }
+.form-select-sm { padding: 0.25rem 0.5rem; font-size: .875rem; border-radius: 0.25rem; }
+.form-range { width: 100%; }
+
+.form-check { display: block; min-height: 1.5rem; padding-left: 1.75em; margin-bottom: 0.125rem; }
+.form-check .form-check-input {
+    margin-left: -1.75em;
+    width: 1.25em;
+    height: 1.25em;
+    margin-top: 0.15em;
+    vertical-align: top;
+    appearance: none;
+    background-color: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(150, 190, 255, .55);
+    border-radius: 0.25em;
+    cursor: pointer;
+    float: left;
+}
+.form-check .form-check-input[type="checkbox"]:checked,
+.form-check .form-check-input[type="radio"]:checked {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+    background-image: none;
+}
+.form-check .form-check-input[type="radio"] { border-radius: 50%; }
+.form-check .form-check-input:focus { box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, .25); }
+.form-check-label { cursor: pointer; }
+
+.form-switch { padding-left: 2.75em; }
+.form-switch .form-check-input {
+    width: 2.2em;
+    height: 1.2em;
+    margin-left: -2.75em;
+    margin-top: 0.15em;
+    border-radius: 2em;
+    background-color: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(150, 190, 255, .45);
+    position: relative;
+    transition: background-color .15s ease-in-out;
+}
+.form-switch .form-check-input::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.12em;
+    width: 0.85em;
+    height: 0.85em;
+    border-radius: 50%;
+    background: #dbe7ff;
+    transform: translateY(-50%);
+    transition: left .15s ease-in-out;
+}
+.form-switch .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
+.form-switch .form-check-input:checked::before { left: 1.1em; background: #fff; }
+
+.input-group { display: flex; }
+.input-group > .form-control { flex: 1 1 auto; width: 1%; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-group > .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+/* ---------- 标签页 ---------- */
+.nav { display: flex; flex-wrap: wrap; padding-left: 0; margin-bottom: 0; list-style: none; }
+.nav-tabs { border-bottom: 1px solid rgba(120, 170, 255, .3); }
+.nav-link {
+    display: block;
+    padding: 0.5rem 1rem;
+    color: #a9c4f0;
+    text-decoration: none;
+    background: none;
+    border: 1px solid transparent;
+    border-top-left-radius: 0.375rem;
+    border-top-right-radius: 0.375rem;
+    cursor: pointer;
+}
+.nav-link:hover { color: #dce9ff; border-color: rgba(120, 170, 255, .35) rgba(120, 170, 255, .35) transparent; }
+.nav-link.active { color: #fff; background-color: rgba(47, 140, 255, .18); border-color: rgba(120, 170, 255, .45) rgba(120, 170, 255, .45) transparent; }
+.tab-content > .tab-pane { display: none; }
+.tab-content > .tab-pane.active { display: block; }
+.fade { transition: opacity .15s linear; opacity: 0; }
+.fade.show { opacity: 1; }
+
+/* ---------- 图标占位（无 bootstrap-icons 字体时） ---------- */
+.bi {
+    display: inline-block;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1;
+    font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji", sans-serif;
+}
+.bi::before { display: inline-block; }
+.bi-send::before { content: "➤"; }
+.bi-play-circle::before, .bi-play-fill::before { content: "▶"; }
+.bi-stop-fill::before { content: "■"; }
+.bi-record-fill::before { content: "●"; }
+.bi-arrow-clockwise::before { content: "↻"; }
+.bi-arrow-counterclockwise::before { content: "↺"; }
+.bi-arrow-right-circle::before { content: "→"; }
+.bi-arrows-angle-expand::before { content: "⤢"; }
+.bi-bar-chart-line::before { content: "📊"; }
+.bi-broadcast-pin::before { content: "📡"; }
+.bi-camera::before { content: "📷"; }
+.bi-chat-square-dots::before { content: "💬"; }
+.bi-check-circle::before { content: "✔"; }
+.bi-clipboard-data::before { content: "📋"; }
+.bi-clock::before { content: "🕐"; }
+.bi-grid::before { content: "▦"; }
+.bi-house-fill::before { content: "🏠"; }
+.bi-layout-split::before { content: "▥"; }
+.bi-mic-fill::before { content: "🎤"; }
+.bi-person::before { content: "👤"; }
+.bi-question-circle::before { content: "?"; }
+.bi-upload::before { content: "⬆"; }
+.bi-volume-up::before { content: "🔊"; }
