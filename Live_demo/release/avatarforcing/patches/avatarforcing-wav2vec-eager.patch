@@ -1,0 +1,13 @@
+diff --git a/models/avatarforcing/AvatarForcing.py b/models/avatarforcing/AvatarForcing.py
+--- a/models/avatarforcing/AvatarForcing.py
++++ b/models/avatarforcing/AvatarForcing.py
+@@ -24,3 +24,8 @@ class AudioEncoder(BaseModel):
+         # initialize audio encoder
+-        self.wav2vec2 = Wav2VecModel.from_pretrained(opt.wav2vec_model_path, local_files_only=True)
++        # The upstream forward method requests attention weights.
++        self.wav2vec2 = Wav2VecModel.from_pretrained(
++            opt.wav2vec_model_path,
++            local_files_only=True,
++            attn_implementation="eager",
++        )
+         self.wav2vec2.feature_extractor._freeze_parameters()
