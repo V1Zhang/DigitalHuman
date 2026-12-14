@@ -11,6 +11,13 @@ data/*
 !data/story_graphs/
 data/story_graphs/*
 !data/story_graphs/zhuge_liang.json
+!data/story_graphs/huo_qubing.json
+!data/story_graphs/zu_ti.json
+!data/story_graphs/li_shimin.json
+!data/story_graphs/wu_zetian.json
+!data/story_graphs/li_bai.json
+!data/story_graphs/tao_yuanming.json
+!data/story_graphs/xie_lingyun.json
 data_utils/face_tracking/3DMM/*
 data_utils/face_parsing/79999_iter.pth
 

@@ -80,7 +80,7 @@ Python 脚本做几件事：
 
 ```python
 conda activate livetalking
-cd Live_demo
+cd D:\DigitalHuman\Live_demo
 python start_avatarforcing.py
 ```
 
