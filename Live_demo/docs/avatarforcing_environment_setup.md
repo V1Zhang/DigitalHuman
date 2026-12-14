@@ -129,7 +129,36 @@ http://127.0.0.1:8010/dashboard.html
 
 注意：SSH 隧道可以转发网页和信令 TCP 流量。若网页可打开但视频无法建立连接，还需要允许 WebRTC UDP 流量，或使用 TURN、SRS、VPN 等网络方案。
 
-## 6. 国内网络与常见问题
+## 6. 时光对语的 FLUX.2 环境
+
+在已能运行 AvatarForcing 的 Linux NVIDIA 服务器上，从 `DigitalHuman/Live_demo` 目录执行。已有的 AvatarForcing 环境、模型资源和离线音频缓存可以直接复用。只从 DigitalHuman 克隆代码时，还需从原 Demo 部署同步 `data/avatar_profiles_avatarforcing.json`、`data/choice_graphs/`、`AvatarForcing/models/`、`AvatarForcing/pretrained_dir/`、`.runtime/torch/` 和 `cache/avatarforcing_tts/`。可用原启动命令加 `--validate-only --files-only` 检查启动所需的文件。
+
+FLUX.2 使用单独的 Python 环境。以下命令以现有服务器兼容 CUDA 12.4 为例。可将已有的 FLUX 环境和 Diffusers 模型目录分别指定给 `FLUX_WORKER_PYTHON` 和 `FLUX_MODEL_PATH`。
+
+```bash
+python3.10 -m venv .runtime/flux2-venv
+.runtime/flux2-venv/bin/python -m pip install torch==2.6.0 torchvision==0.21.0 \
+  --index-url https://download.pytorch.org/whl/cu124
+.runtime/flux2-venv/bin/python -m pip install -r requirements-self-avatar.txt
+```
+
+服务器尚无权重时，下载实验使用的 FLUX.2 klein 4B NF4 Diffusers 权重，约 4.8 GB。
+
+```bash
+.runtime/flux2-venv/bin/hf download hlhc/FLUX.2-klein-4B-bnb-4bit \
+  --revision 199c1411ab9dc4111e9fe7e8e3dc3fc4e63c2648 \
+  --local-dir models/flux2-klein-4b \
+  --include model_index.json LICENSE.md 'scheduler/*' 'text_encoder/*' \
+    'tokenizer/*' 'transformer/*' 'vae/*'
+```
+
+激活原 AvatarForcing 环境后，运行 `python start_avatarforcing.py` 并打开 `http://127.0.0.1:8010/dashboard.html`。有两张 GPU 时，可以用 `FLUX_CUDA_VISIBLE_DEVICES=1 python start_avatarforcing.py` 把 FLUX.2 放到第二张卡。共用 GPU 时，`FLUX_RELEASE_AFTER_GENERATE=1` 会在每次生成后释放 FLUX.2 权重，下次生成会重新加载。
+
+选择「穿越时空和自己对话」，拍照或上传一张清晰的单人正脸照，输入 1–120 岁的整数年龄，生成后可预览，再进入原 WebRTC 会话。照片通过本机进程传递，FLUX.2 首次请求从配置目录加载权重。自拍原图在内存中处理，生成图使用原自拍流程的临时会话文件。
+
+网页通过 `POST /api/avatar-captures` 提交 multipart 表单 `image`、`voice_group` 和 `target_age`。成功后用返回的 `preview_image` 展示人像，用 `capture_id` 连接原有 `/offer`。响应中的 `generation_seconds` 包含进程间传输及首次模型加载时间。
+
+## 7. 国内网络与常见问题
 
 如果 Hugging Face 无法访问，可在下载权重前设置镜像：
 

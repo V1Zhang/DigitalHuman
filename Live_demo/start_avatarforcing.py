@@ -3,13 +3,15 @@
 
 import json
 import argparse
+from contextlib import contextmanager
+from functools import partial
 import multiprocessing as mp
 import os
 from pathlib import Path
+import subprocess
 import sys
-
-import numpy as np
-
+import tempfile
+import time
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_AVATAR_ID = "avatarforcing_male"
@@ -98,6 +100,8 @@ def _check_tts_cache(voice_group: str, errors: list[str]) -> int:
     if not cache_dir.is_dir():
         return 0
 
+    import numpy as np
+
     ready = 0
     for node in nodes:
         node_id = str(node.get("node_id", "")).strip()
@@ -170,16 +174,17 @@ def validate_startup(require_cuda: bool = True):
 
     profile = _load_default_profile(errors)
 
-    try:
-        import torch
+    if require_cuda:
+        try:
+            import torch
 
-        if require_cuda and not torch.cuda.is_available():
-            errors.append(
-                "CUDA is unavailable. AvatarForcing Talking-only requires an "
-                "NVIDIA GPU, driver, and CUDA-enabled PyTorch."
-            )
-    except ImportError as exc:
-        errors.append(f"PyTorch import failed: {exc}")
+            if not torch.cuda.is_available():
+                errors.append(
+                    "CUDA is unavailable. AvatarForcing Talking-only requires an "
+                    "NVIDIA GPU, driver, and CUDA-enabled PyTorch."
+                )
+        except ImportError as exc:
+            errors.append(f"PyTorch import failed: {exc}")
 
     profile_voice_group = str(profile.get("voice_group", "")).strip()
     if profile_voice_group not in {"female", "male"}:
@@ -220,6 +225,59 @@ def validate_startup(require_cuda: bool = True):
         "  Talking-only: seed=20 nfe=10 a_cfg_scale=2.0 "
         "u_cfg_scale=0.0 pad_ratio=1.0 kv_cache=True"
     )
+
+
+@contextmanager
+def self_avatar_worker():
+    """Run the age generator in its own environment for this server lifetime."""
+    from server.self_avatar_client import generate_self_avatar
+
+    python_path = Path(os.environ.get(
+        "FLUX_WORKER_PYTHON", PROJECT_ROOT / ".runtime" / "flux2-venv" / "bin" / "python",
+    )).expanduser().absolute()
+    model_path = Path(os.environ.get(
+        "FLUX_MODEL_PATH", PROJECT_ROOT / "models" / "flux2-klein-4b",
+    )).expanduser().resolve()
+    if not python_path.is_file() or not (model_path / "model_index.json").is_file():
+        print("FLUX.2 未配置。时光对语需要 FLUX_WORKER_PYTHON 和 FLUX_MODEL_PATH。", flush=True)
+        yield None
+        return
+
+    worker_env = os.environ.copy()
+    if "FLUX_CUDA_VISIBLE_DEVICES" in worker_env:
+        worker_env["CUDA_VISIBLE_DEVICES"] = worker_env["FLUX_CUDA_VISIBLE_DEVICES"]
+    with tempfile.TemporaryDirectory(prefix="flux2-", dir="/tmp") as socket_dir:
+        socket_path = Path(socket_dir) / "worker.sock"
+        command = [
+            str(python_path), "-m", "self_avatar",
+            "--socket", str(socket_path), "--model-path", str(model_path),
+        ]
+        if worker_env.get("FLUX_RELEASE_AFTER_GENERATE") == "1":
+            command.append("--release-after-generate")
+        try:
+            worker = subprocess.Popen(command, cwd=PROJECT_ROOT, env=worker_env)
+        except OSError as exc:
+            print(f"FLUX.2 进程无法启动：{exc}", flush=True)
+            yield None
+            return
+        try:
+            deadline = time.monotonic() + 10
+            while not socket_path.is_socket() and worker.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if socket_path.is_socket() and worker.poll() is None:
+                print("FLUX.2 进程已就绪，将在首次生成时加载权重。", flush=True)
+                yield partial(generate_self_avatar, socket_path)
+            else:
+                print("FLUX.2 进程启动失败，请查看进程日志。", flush=True)
+                yield None
+        finally:
+            if worker.poll() is None:
+                worker.terminate()
+                try:
+                    worker.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    worker.kill()
+                    worker.wait()
 
 
 def main():
@@ -276,7 +334,8 @@ def main():
     mp.set_start_method("spawn")
     import app
 
-    app.main()
+    with self_avatar_worker() as generate_self_avatar:
+        app.main(self_avatar_generator=generate_self_avatar)
 
 
 if __name__ == "__main__":

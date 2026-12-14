@@ -1585,7 +1585,6 @@
         .game-card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .game-card-title h3 { margin: 0; font-size: 1.1rem; font-weight: 800; color: #fff; }
         .game-card-body p { margin: 6px 0 0; color: #a9c4ef; font-size: 0.85rem; }
-        .game-tag { font-size: 0.72rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; color: #04121f; background: linear-gradient(135deg, #21d8ff, #2f8cff); }
 
         /* ---------- 对话全屏页 ---------- */
         .stage-viewport-wrap { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
@@ -1681,14 +1680,6 @@
         }
         .game-card-title h3 { margin: 0; font-size: 1.1rem; font-weight: 800; color: #fff; }
         .game-card-body p { margin: 6px 0 0; color: #a9c4ef; font-size: 0.85rem; }
-        .game-tag {
-            font-size: 0.72rem;
-            font-weight: 800;
-            padding: 4px 10px;
-            border-radius: 999px;
-            color: #04121f;
-            background: linear-gradient(135deg, #21d8ff, #2f8cff);
-        }
 
         /* ---------- 对话全屏页 ---------- */
         .stage-viewport-wrap {
@@ -1904,39 +1895,34 @@
             <div class="card-panel lobby-panel">
                 <div class="lobby-header">
                     <h2><i class="bi bi-controller"></i> 选择要玩的互动</h2>
-                    <p>先选一种玩法，再挑选数字人角色开始对话。</p>
                 </div>
                 <div class="game-grid" id="game-grid">
                     <button class="game-card" type="button" data-game-id="age">
                         <div class="game-card-media">
-                            <img src="/assets/age.png" alt="时光对语" data-fallback="">
+                            <img src="/assets/age.png" alt="">
                         </div>
                         <div class="game-card-body">
                             <div class="game-card-title">
-                                <h3>时光对语</h3>
-                                <span class="game-tag">游戏 1</span>
+                                <h3>穿越时空和自己对话</h3>
                             </div>
-                            <p>跨越时空，和不同年纪的自己对话</p>
+                            <p>自拍或上传照片，选择想穿越到的年龄</p>
                         </div>
                     </button>
                     <button class="game-card" type="button" data-game-id="dynasty">
                         <div class="game-card-media">
-                            <img src="/assets/dynasty.png" alt="史境寻声" data-fallback="">
+                            <img src="/assets/dynasty.png" alt="">
                         </div>
                         <div class="game-card-body">
                             <div class="game-card-title">
-                                <h3>史境寻声</h3>
-                                <span class="game-tag">游戏 2</span>
+                                <h3>穿越时空和历史人物对话</h3>
                             </div>
-                            <p>有沉浸式走进历史，和古人交谈</p>
                         </div>
                     </button>
                 </div>
-                <div class="selection-note mt-3" id="game-note">选择一个小游戏，然后进入角色选择。</div>
                 <div class="lobby-actions">
-                    <button class="btn btn-outline-light" id="game-skip-btn">跳过，进入控制台</button>
+                    <button class="btn btn-outline-light" id="game-skip-btn">跳过，选择角色</button>
                     <button class="btn btn-primary btn-lg px-4" id="game-next-btn" disabled>
-                        <i class="bi bi-arrow-right-circle me-2"></i>进入控制台
+                        <i class="bi bi-arrow-right-circle me-2"></i><span id="game-next-label">继续</span>
                     </button>
                 </div>
             </div>
@@ -1990,6 +1976,10 @@
                         <div class="camera-help">
                             可使用摄像头自拍，也可上传 JPEG、PNG 或 WebP 图片。请确保画面中只有一张清晰正脸，并完整露出头部和肩部。
                         </div>
+                        <div id="camera-age-field" hidden>
+                            <label class="form-label" for="camera-target-age">想和几岁的自己对话？</label>
+                            <input class="form-control" id="camera-target-age" type="number" min="1" max="120" step="1" inputmode="numeric" required placeholder="输入 1 至 120 岁">
+                        </div>
                         <fieldset>
                             <legend class="form-label mb-2">选择离线缓存音色</legend>
                             <div class="d-flex gap-3 flex-wrap">
@@ -2016,7 +2006,7 @@
                                 <i class="bi bi-arrow-counterclockwise me-1"></i>重拍
                             </button>
                             <button type="button" class="btn btn-success" id="camera-confirm" hidden>
-                                <i class="bi bi-check-circle me-1"></i>确认并开始离线对话
+                                <i class="bi bi-check-circle me-1"></i><span id="camera-confirm-label">确认使用照片</span>
                             </button>
                             <button type="button" class="btn btn-outline-light" id="camera-cancel">
                                 取消
@@ -2028,7 +2018,7 @@
 
                 <div class="selection-actions">
                     <button class="btn btn-outline-light" id="selection-back-btn">
-                        <i class="bi bi-arrow-left me-1"></i>返回控制台
+                        <i class="bi bi-arrow-left me-1"></i>返回游戏
                     </button>
                     <button class="btn btn-primary btn-lg px-4" id="enter-chat-btn" disabled>
                         <i class="bi bi-arrow-right-circle me-2"></i>进入对话
@@ -2239,7 +2229,7 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="srs.sdk.js"></script>
-    <script src="client.js?v=20261213-zhuge-story"></script>
+    <script src="client.js?v=20261213-self-age"></script>
     <script src="vendor/bootstrap-lite.js"></script>
 
 

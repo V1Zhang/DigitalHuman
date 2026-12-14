@@ -246,7 +246,7 @@ async def on_shutdown(app):
 
 
 
-def main():
+def main(self_avatar_generator=None):
     global rtc_manager, opt, model, load_avatar, load_avatar_from_reference
     global warm_up, camera_capture_manager, choice_orchestrator
     # 解析命令行参数
@@ -303,6 +303,7 @@ def main():
         camera_capture_manager = CameraCaptureManager(
             validator=model.prepare_avatar,
             reference_releaser=model.release_avatar,
+            source_validator=model.validate_avatar_frame,
         )
 
     # init rtc manager
@@ -325,9 +326,9 @@ def main():
     appasync["choice_orchestrator"] = choice_orchestrator
     appasync["runtime_model"] = opt.model
     appasync["camera_capture_manager"] = camera_capture_manager
+    appasync["self_avatar_generator"] = self_avatar_generator
     appasync["rtc_manager"] = rtc_manager
 
-    setup_routes(appasync)
     async def api_get_ssvep_choice(request):
         with ssvep_lock:
             return web.json_response(ssvep_data)
@@ -362,16 +363,21 @@ def main():
     def run_server(runner):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        loop.run_until_complete(runner.setup())
-        site = web.TCPSite(runner, '0.0.0.0', opt.listenport)
-        loop.run_until_complete(site.start())
-        if opt.transport=='rtcpush':
-            for k in range(opt.max_session):
-                push_url = opt.push_url
-                if k!=0:
-                    push_url = opt.push_url+str(k)
-                loop.run_until_complete(rtc_manager.handle_rtcpush(push_url, str(k)))
-        loop.run_forever()    
+        try:
+            loop.run_until_complete(runner.setup())
+            site = web.TCPSite(runner, '0.0.0.0', opt.listenport)
+            loop.run_until_complete(site.start())
+            if opt.transport=='rtcpush':
+                for k in range(opt.max_session):
+                    push_url = opt.push_url
+                    if k!=0:
+                        push_url = opt.push_url+str(k)
+                    loop.run_until_complete(rtc_manager.handle_rtcpush(push_url, str(k)))
+            loop.run_forever()
+        finally:
+            loop.run_until_complete(runner.cleanup())
+            loop.run_until_complete(loop.shutdown_default_executor())
+            loop.close()
     #Thread(target=run_server, args=(web.AppRunner(appasync),)).start()
     run_server(web.AppRunner(appasync))
 

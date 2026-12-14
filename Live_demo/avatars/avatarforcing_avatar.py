@@ -186,18 +186,9 @@ class AvatarForcingEngine:
                 "CUDA GPU is required for AvatarForcing Talking-only inference."
             )
 
-    def prepare_avatar(self, ref_image_path: str):
-        ref_image_path = _absolute(ref_image_path)
-        with self._reference_lock:
-            cached = self._avatar_refs.get(ref_image_path)
-        if cached is not None:
-            return cached
+    def validate_avatar_frame(self, source_frame):
+        """Require one sufficiently large, high-confidence face in a BGR frame."""
         processor = self.agent.data_processor
-        source_frame = _imread_unicode(ref_image_path)
-        if source_frame is None:
-            raise FileNotFoundError(
-                f"AvatarForcing reference image is unreadable: {ref_image_path}"
-            )
         source_rgb = cv2.cvtColor(source_frame, cv2.COLOR_BGR2RGB)
         source_height, source_width = source_rgb.shape[:2]
         scale = 360.0 / source_height
@@ -235,6 +226,20 @@ class AvatarForcingEngine:
                 min_face_pixels,
             )
             raise AvatarReferenceValidationError("face_too_small")
+
+    def prepare_avatar(self, ref_image_path: str):
+        ref_image_path = _absolute(ref_image_path)
+        with self._reference_lock:
+            cached = self._avatar_refs.get(ref_image_path)
+        if cached is not None:
+            return cached
+        source_frame = _imread_unicode(ref_image_path)
+        if source_frame is None:
+            raise FileNotFoundError(
+                f"AvatarForcing reference image is unreadable: {ref_image_path}"
+            )
+        self.validate_avatar_frame(source_frame)
+        processor = self.agent.data_processor
         try:
             face, crop_meta = processor.preprocess_face(
                 ref_image_path,
