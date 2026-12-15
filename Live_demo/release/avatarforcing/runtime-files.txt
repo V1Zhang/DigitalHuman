@@ -8,6 +8,7 @@ config.py
 registry.py
 llm.py
 requirements-avatarforcing.txt
+requirements-self-avatar.txt
 docs/avatarforcing_environment_setup.md
 docs/avatarforcing_final_release.md
 
@@ -30,8 +31,13 @@ server/__init__.py
 server/camera_capture_manager.py
 server/routes.py
 server/rtc_manager.py
+server/self_avatar_client.py
 server/session_manager.py
 server/webrtc.py
+
+self_avatar/__main__.py
+self_avatar/http.py
+self_avatar/model.py
 
 streamout/__init__.py
 streamout/base_output.py
@@ -71,6 +77,7 @@ AvatarForcing/models/avatarforcing/styledecoder.py
 release/avatarforcing/manifest.json
 release/avatarforcing/patches/avatarforcing-runtime.patch
 release/avatarforcing/patches/avatarforcing-talking-only.patch
+release/avatarforcing/patches/avatarforcing-wav2vec-eager.patch
 scripts/avatarforcing/setup_env.sh
 scripts/avatarforcing/prepare_final_demo.sh
 scripts/avatarforcing/download_weights.sh

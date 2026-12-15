@@ -55,6 +55,7 @@ apply_patch_once() {
 
 apply_patch_once "$PROJECT_ROOT/release/avatarforcing/patches/avatarforcing-runtime.patch"
 apply_patch_once "$PROJECT_ROOT/release/avatarforcing/patches/avatarforcing-talking-only.patch"
+apply_patch_once "$PROJECT_ROOT/release/avatarforcing/patches/avatarforcing-wav2vec-eager.patch"
 
 echo "Environment ready: $ENV_PREFIX"
 echo "Next: PYTHON_BIN=$PYTHON_BIN bash scripts/avatarforcing/download_weights.sh"

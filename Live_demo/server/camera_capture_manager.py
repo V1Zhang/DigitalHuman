@@ -46,6 +46,7 @@ class CameraCaptureRecord:
     expires_at: float
     state: str = "ready"
     owner_sessionid: Optional[str] = None
+    target_age: Optional[int] = None
 
 
 def _detected_format(payload: bytes) -> Optional[str]:
@@ -56,6 +57,62 @@ def _detected_format(payload: bytes) -> Optional[str]:
     if len(payload) >= 12 and payload[:4] == b"RIFF" and payload[8:12] == b"WEBP":
         return "webp"
     return None
+
+
+def _decode_image(payload: bytes) -> np.ndarray:
+    if not payload:
+        raise CameraCaptureError("image_decode_failed")
+    if len(payload) > MAX_UPLOAD_BYTES:
+        raise CameraCaptureError("camera_image_too_large")
+    if _detected_format(payload) is None:
+        raise CameraCaptureError("unsupported_image_format")
+
+    encoded = np.frombuffer(payload, dtype=np.uint8)
+    frame = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+    if frame is None or frame.ndim != 3 or frame.shape[2] != 3:
+        raise CameraCaptureError("image_decode_failed")
+    height, width = frame.shape[:2]
+    if width * height > MAX_DECODED_PIXELS:
+        raise CameraCaptureError("camera_image_too_large")
+    if min(width, height) < MIN_SHORT_EDGE:
+        raise CameraCaptureError("face_too_small")
+    aspect = width / height
+    if aspect < 0.4 or aspect > 2.5:
+        raise CameraCaptureError("unsupported_image_format")
+
+    longest = max(width, height)
+    if longest > MAX_LONG_EDGE:
+        scale = MAX_LONG_EDGE / longest
+        frame = cv2.resize(
+            frame,
+            (max(1, round(width * scale)), max(1, round(height * scale))),
+            interpolation=cv2.INTER_AREA,
+        )
+    return frame
+
+
+def _encode_image(frame: np.ndarray) -> bytes:
+    ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    if not ok:
+        raise CameraCaptureError("image_decode_failed")
+    return encoded.tobytes()
+
+
+def _validate_face(validator, source):
+    try:
+        return validator(source)
+    except CameraCaptureError:
+        raise
+    except Exception as exc:
+        error_code = getattr(exc, "code", "no_face_detected")
+        if error_code not in {
+            "no_face_detected",
+            "multiple_faces_detected",
+            "face_too_small",
+            "face_confidence_too_low",
+        }:
+            error_code = "no_face_detected"
+        raise CameraCaptureError(error_code) from exc
 
 
 class CameraCaptureManager:
@@ -69,6 +126,7 @@ class CameraCaptureManager:
         ttl_seconds: int = CAPTURE_TTL_SECONDS,
         max_captures: int = 16,
         clock: Callable[[], float] = time.time,
+        source_validator: Optional[Callable[[np.ndarray], None]] = None,
     ):
         configured_root = (
             root
@@ -78,6 +136,7 @@ class CameraCaptureManager:
         self.root = Path(configured_root).resolve()
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.validator = validator
+        self.source_validator = source_validator
         self.reference_releaser = reference_releaser
         self.ttl_seconds = int(ttl_seconds)
         self.max_captures = int(max_captures)
@@ -86,68 +145,37 @@ class CameraCaptureManager:
         self._upload_attempts: dict[str, list[float]] = {}
         self._lock = RLock()
 
-    def create(self, payload: bytes, voice_group: str) -> CameraCaptureRecord:
+    def _check_new_capture(self, voice_group: str) -> None:
         self.cleanup_expired()
         with self._lock:
             if len(self._records) >= self.max_captures:
                 raise CameraCaptureError("capture_capacity_reached")
         if voice_group not in VOICE_GROUPS:
             raise CameraCaptureError("invalid_voice_group")
-        if not payload:
-            raise CameraCaptureError("image_decode_failed")
-        if len(payload) > MAX_UPLOAD_BYTES:
-            raise CameraCaptureError("camera_image_too_large")
-        if _detected_format(payload) is None:
-            raise CameraCaptureError("unsupported_image_format")
 
-        encoded = np.frombuffer(payload, dtype=np.uint8)
-        frame = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
-        if frame is None or frame.ndim != 3 or frame.shape[2] != 3:
-            raise CameraCaptureError("image_decode_failed")
+    def prepare_generation_source(self, payload: bytes, voice_group: str) -> bytes:
+        """Validate and normalize the original selfie without storing it."""
+        self._check_new_capture(voice_group)
+        frame = _decode_image(payload)
+        if self.source_validator is not None:
+            _validate_face(self.source_validator, frame)
+        return _encode_image(frame)
+
+    def create(
+        self, payload: bytes, voice_group: str, target_age: Optional[int] = None
+    ) -> CameraCaptureRecord:
+        self._check_new_capture(voice_group)
+        frame = _decode_image(payload)
         height, width = frame.shape[:2]
-        if width * height > MAX_DECODED_PIXELS:
-            raise CameraCaptureError("camera_image_too_large")
-        if min(width, height) < MIN_SHORT_EDGE:
-            raise CameraCaptureError("face_too_small")
-        aspect = width / height
-        if aspect < 0.4 or aspect > 2.5:
-            raise CameraCaptureError("unsupported_image_format")
-
-        longest = max(width, height)
-        if longest > MAX_LONG_EDGE:
-            scale = MAX_LONG_EDGE / longest
-            frame = cv2.resize(
-                frame,
-                (max(1, round(width * scale)), max(1, round(height * scale))),
-                interpolation=cv2.INTER_AREA,
-            )
-            height, width = frame.shape[:2]
-
+        normalized_payload = _encode_image(frame)
         capture_id = uuid.uuid4().hex
         capture_dir = self.root / capture_id
         image_path = capture_dir / "reference.jpg"
         capture_dir.mkdir(mode=0o700)
         try:
-            ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
-            if not ok:
-                raise CameraCaptureError("image_decode_failed")
-            image_path.write_bytes(encoded.tobytes())
-            normalized_payload = image_path.read_bytes()
+            image_path.write_bytes(normalized_payload)
             if self.validator is not None:
-                try:
-                    prepared = self.validator(str(image_path))
-                except CameraCaptureError:
-                    raise
-                except Exception as exc:
-                    error_code = getattr(exc, "code", "no_face_detected")
-                    if error_code not in {
-                        "no_face_detected",
-                        "multiple_faces_detected",
-                        "face_too_small",
-                        "face_confidence_too_low",
-                    }:
-                        error_code = "no_face_detected"
-                    raise CameraCaptureError(error_code) from exc
+                prepared = _validate_face(self.validator, str(image_path))
                 face_frame = getattr(prepared, "face_frame_bgr", None)
                 if face_frame is None or np.asarray(face_frame).size == 0:
                     raise CameraCaptureError("no_face_detected")
@@ -162,6 +190,7 @@ class CameraCaptureManager:
                 voice_group=voice_group,
                 created_at=now,
                 expires_at=now + self.ttl_seconds,
+                target_age=target_age,
             )
             with self._lock:
                 if len(self._records) >= self.max_captures:
@@ -272,6 +301,21 @@ class CameraCaptureManager:
     def get(self, capture_id: str) -> Optional[CameraCaptureRecord]:
         with self._lock:
             return self._records.get(capture_id)
+
+    def read_generated_preview(self, capture_id: str) -> Optional[bytes]:
+        with self._lock:
+            record = self._records.get(capture_id)
+            if (
+                record is None
+                or record.target_age is None
+                or record.state != "ready"
+                or record.expires_at <= self.clock()
+            ):
+                return None
+            try:
+                return Path(record.image_path).read_bytes()
+            except FileNotFoundError:
+                return None
 
     def close(self) -> None:
         with self._lock:

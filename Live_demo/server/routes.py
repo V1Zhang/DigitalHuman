@@ -1,9 +1,10 @@
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 
-from aiohttp import web
+from aiohttp import BodyPartReader, web
 
 from choice.avatar_profiles import avatar_profiles, get_avatar_profile
 from choice.orchestrator import ChoiceConflict
@@ -11,6 +12,7 @@ from server.camera_capture_manager import (
     MAX_UPLOAD_BYTES,
     CameraCaptureError,
 )
+from server.self_avatar_client import SelfAvatarError
 from server.session_manager import session_manager
 from server.ssvep_trials import SsvepTrials
 from llm_registry import api_key, public_options, resolve
@@ -668,6 +670,31 @@ async def ssvep_poll(request):
         return json_ok(data={"epoch": epoch})
     except (KeyError, TypeError, ValueError) as exc:
         return json_error(str(exc), status=409)
+async def _read_capture_field(field, limit: int, error_code: str) -> bytes:
+    chunks = bytearray()
+    while True:
+        chunk = await field.read_chunk(size=64 * 1024)
+        if not chunk:
+            return bytes(chunks)
+        if len(chunks) + len(chunk) > limit:
+            raise CameraCaptureError(error_code)
+        chunks.extend(chunk)
+
+
+async def _store_avatar_capture(manager, image: bytes, voice_group: str, target_age: int | None):
+    job = asyncio.get_running_loop().run_in_executor(
+        None, manager.create, image, voice_group, target_age
+    )
+    try:
+        return await asyncio.shield(job)
+    except asyncio.CancelledError:
+        # A running image validation thread can still finish after cancellation.
+        def discard_capture(finished):
+            if not finished.cancelled() and finished.exception() is None:
+                manager.cancel_ready(finished.result().capture_id)
+
+        job.add_done_callback(discard_capture)
+        raise
 
 
 async def create_avatar_capture(request):
@@ -681,46 +708,98 @@ async def create_avatar_capture(request):
 
     image = None
     voice_group = ""
+    target_age = None
+    generation_seconds = None
     try:
         manager.check_rate_limit(request.remote or "unknown")
         reader = await request.multipart()
         async for field in reader:
+            if not isinstance(field, BodyPartReader):
+                raise CameraCaptureError("capture_validation_failed")
             if field.name == "voice_group":
                 voice_group = (await field.text()).strip()
             elif field.name == "image":
-                chunks = bytearray()
-                while True:
-                    chunk = await field.read_chunk(size=64 * 1024)
-                    if not chunk:
-                        break
-                    chunks.extend(chunk)
-                    if len(chunks) > MAX_UPLOAD_BYTES:
-                        raise CameraCaptureError("camera_image_too_large")
-                image = bytes(chunks)
+                image = await _read_capture_field(
+                    field, MAX_UPLOAD_BYTES, "camera_image_too_large"
+                )
+            elif field.name == "target_age":
+                if target_age is not None:
+                    raise CameraCaptureError("invalid_target_age")
+                raw_age = await _read_capture_field(field, 3, "invalid_target_age")
+                if not raw_age.isdigit() or not 1 <= int(raw_age) <= 120:
+                    raise CameraCaptureError("invalid_target_age")
+                target_age = int(raw_age)
         if image is None:
             raise CameraCaptureError("image_decode_failed")
         semaphore = request.app["camera_capture_semaphore"]
-        async with semaphore:
-            record = await asyncio.get_running_loop().run_in_executor(
-                None,
-                manager.create,
-                image,
-                voice_group,
+        if target_age is not None:
+            generator = request.app.get("self_avatar_generator")
+            if generator is None:
+                raise SelfAvatarError("flux_unavailable", 503)
+            async with semaphore:
+                source = await asyncio.to_thread(
+                    manager.prepare_generation_source, image, voice_group
+                )
+            if request.transport is None:
+                return web.Response(status=499)
+            started = time.perf_counter()
+            try:
+                image = await generator(source, target_age)
+            except SelfAvatarError:
+                raise
+            except Exception as exc:
+                logger.exception("Self-avatar FLUX.2 generation failed")
+                raise SelfAvatarError("flux_generation_failed", 502) from exc
+            generation_seconds = round(time.perf_counter() - started, 3)
+
+        try:
+            async with semaphore:
+                if request.transport is None:
+                    return web.Response(status=499)
+                record = await _store_avatar_capture(manager, image, voice_group, target_age)
+        except CameraCaptureError as exc:
+            if target_age is None or exc.code == "capture_capacity_reached":
+                raise
+            logger.warning("Self-avatar FLUX.2 output rejected: %s", exc.code)
+            raise SelfAvatarError("flux_generation_failed", 502) from exc
+
+        if request.transport is None:
+            manager.cancel_ready(record.capture_id)
+            return web.Response(status=499)
+        data = {
+            "capture_id": record.capture_id,
+            "width": record.width,
+            "height": record.height,
+            "face_ready": True,
+            "expires_in": max(0, round(record.expires_at - manager.clock())),
+        }
+        if target_age is not None:
+            data.update(
+                target_age=record.target_age,
+                generation_seconds=generation_seconds,
+                preview_image=f"/api/avatar-captures/{record.capture_id}/preview",
             )
-        return json_ok(
-            data={
-                "capture_id": record.capture_id,
-                "width": record.width,
-                "height": record.height,
-                "face_ready": True,
-                "expires_in": max(0, round(record.expires_at - manager.clock())),
-            }
-        )
+        return json_ok(data=data)
+    except SelfAvatarError as exc:
+        return json_error(exc.code, status=exc.status)
     except CameraCaptureError as exc:
         return json_error(exc.code, status=400)
     except Exception:
         logger.exception("create_avatar_capture exception:")
         return json_error("capture_validation_failed", status=400)
+
+
+async def avatar_capture_preview(request):
+    manager = request.app.get("camera_capture_manager")
+    headers = {"Cache-Control": "no-store"}
+    if manager is None:
+        return web.Response(status=404, headers=headers)
+    image = await asyncio.to_thread(
+        manager.read_generated_preview, request.match_info["capture_id"]
+    )
+    if image is None:
+        return web.Response(status=404, headers=headers)
+    return web.Response(body=image, content_type="image/jpeg", headers=headers)
 
 
 async def cancel_avatar_capture(request):
@@ -812,6 +891,7 @@ def setup_routes(app):
     app.router.add_post("/api/llm/settings", update_llm_settings)
     app.router.add_post("/api/avatar-captures", create_avatar_capture)
     app.router.add_post("/api/avatar-captures/cancel", cancel_avatar_capture)
+    app.router.add_get("/api/avatar-captures/{capture_id}/preview", avatar_capture_preview)
     app.router.add_post("/api/session/close", close_session)
 
     if avatar_root.exists():

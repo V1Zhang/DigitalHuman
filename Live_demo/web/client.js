@@ -41,6 +41,10 @@ var cameraState = {
     photoFilename: "camera.jpg",
     photoUrl: null,
     captureId: null,
+    captureAge: null,
+    previewUrl: null,
+    flowToken: 0,
+    countdownTimer: null,
     busy: false
 };
 var videoViewportState = {
@@ -186,6 +190,10 @@ function isCameraAvatar(avatar) {
     return Boolean(avatar && avatar.cameraCapture);
 }
 
+function isSelfDialogueReady() {
+    return isCameraAvatar(currentAvatar) && cameraState.captureId && cameraState.captureAge !== null;
+}
+
 function setCameraStatus(message, isError) {
     $("#camera-status")
         .text(message)
@@ -215,7 +223,32 @@ function resetCameraPhoto() {
     $("#camera-photo-preview").attr("hidden", "hidden").attr("src", "");
     $("#camera-preview, #camera-guide").prop("hidden", false);
     $("#camera-retake, #camera-confirm").prop("hidden", true);
+    $("#camera-age-field").prop("hidden", true);
     $("#camera-take-photo").prop("hidden", false).prop("disabled", !cameraState.stream);
+}
+
+function setCameraUploadBusy(busy) {
+    cameraState.busy = busy;
+    $("#camera-confirm, #camera-retake, #camera-upload-image, #camera-target-age, input[name='camera-voice-group']")
+        .prop("disabled", busy);
+    $("#camera-take-photo").prop("disabled", busy || !cameraState.stream);
+}
+
+function updateCameraLabels() {
+    var ageGame = gameState.id === "age";
+    $("#camera-capture-title").text(ageGame ? "自拍生成不同年龄的自己" : "自拍或上传当前会话人像");
+    $("#camera-confirm-label").text(ageGame ? "生成年龄人像" : "确认使用照片");
+}
+
+function closeCameraCapture() {
+    cameraState.flowToken += 1;
+    window.clearInterval(cameraState.countdownTimer);
+    cameraState.countdownTimer = null;
+    $("#camera-countdown").removeClass("active").text("");
+    stopCameraTracks();
+    resetCameraPhoto();
+    setCameraUploadBusy(false);
+    $("#camera-capture-panel").removeClass("active");
 }
 
 function selectUploadedAvatarImage(event) {
@@ -231,20 +264,22 @@ function selectUploadedAvatarImage(event) {
     };
     var uploadFilename = supportedTypes[file.type];
     if (!uploadFilename) {
-        setCameraStatus("Please choose a JPEG, PNG, or WebP image.", true);
+        setCameraStatus(cameraErrorMessage("unsupported_image_format"), true);
         return;
     }
     if (file.size > 8 * 1024 * 1024) {
-        setCameraStatus("Image must be smaller than 8 MiB.", true);
+        setCameraStatus(cameraErrorMessage("camera_image_too_large"), true);
         return;
     }
 
+    cameraState.flowToken += 1;
     cancelUnclaimedCapture();
     stopCameraTracks();
     resetCameraPhoto();
     cameraState.photoBlob = file;
     cameraState.photoFilename = uploadFilename;
     cameraState.photoUrl = URL.createObjectURL(file);
+    updateCameraLabels();
     $("#camera-capture-panel").addClass("active");
     $("#enter-chat-btn").prop("disabled", true);
     $("#camera-photo-preview")
@@ -254,10 +289,8 @@ function selectUploadedAvatarImage(event) {
     $("#camera-preview, #camera-guide, #camera-take-photo, #camera-retake")
         .prop("hidden", true);
     $("#camera-confirm").prop("hidden", false);
-    setCameraStatus(
-        "Local image selected.",
-        false
-    );
+    $("#camera-age-field").prop("hidden", gameState.id !== "age");
+    setCameraStatus(gameState.id === "age" ? "照片已就绪，请选择目标年龄。" : "照片已就绪，请确认使用。", false);
 }
 
 function llmModelLabel() {
@@ -340,10 +373,8 @@ function loadLlmOptions(attempt) {
         });
 }
 
-function cancelUnclaimedCapture() {
-    var captureId = cameraState.captureId;
-    cameraState.captureId = null;
-    if (!captureId || ensureSessionReady()) {
+function cancelReadyCapture(captureId) {
+    if (!captureId) {
         return Promise.resolve();
     }
     return postJson("/api/avatar-captures/cancel", {
@@ -353,34 +384,63 @@ function cancelUnclaimedCapture() {
     });
 }
 
+function cancelUnclaimedCapture() {
+    var captureId = cameraState.captureId;
+    cameraState.captureId = null;
+    cameraState.captureAge = null;
+    if (cameraState.previewUrl) {
+        var cameraAvatar = avatarCatalog.find(isCameraAvatar);
+        if (cameraAvatar) {
+            cameraAvatar.image = null;
+        }
+        URL.revokeObjectURL(cameraState.previewUrl);
+        cameraState.previewUrl = null;
+    }
+    if (!ensureSessionReady()) {
+        return cancelReadyCapture(captureId);
+    }
+    return Promise.resolve();
+}
+
 function cameraErrorMessage(code) {
     var messages = {
-        camera_image_too_large: "Image is too large.",
-        unsupported_image_format: "Unsupported image format.",
-        image_decode_failed: "Image could not be decoded.",
-        no_face_detected: "No clear face detected.",
-        multiple_faces_detected: "Multiple faces detected.",
-        face_too_small: "Face or image is too small.",
-        face_confidence_too_low: "Face confidence is too low.",
-        invalid_voice_group: "Invalid voice group.",
-        capture_rate_limited: "Uploads are too frequent. Please try later.",
-        capture_capacity_reached: "Capture queue is busy. Please try later."
+        camera_capture_unavailable: "当前服务未启用自拍数字人。",
+        camera_image_too_large: "照片过大，请选择小于 8 MiB 的照片。",
+        unsupported_image_format: "请选择 JPEG、PNG 或 WebP 照片。",
+        image_decode_failed: "无法读取这张照片，请重新拍摄或上传。",
+        no_face_detected: "没有检测到清晰的人脸。",
+        multiple_faces_detected: "请确保画面中只有一张人脸。",
+        face_too_small: "人脸或照片太小，请靠近摄像头或换一张照片。",
+        face_confidence_too_low: "请在光线充足的环境中正面拍摄。",
+        invalid_voice_group: "请选择可用的音色。",
+        capture_rate_limited: "提交过于频繁，请稍后重试。",
+        capture_capacity_reached: "当前有较多生成请求，请稍后重试。",
+        capture_validation_failed: "处理照片失败，请重试。",
+        invalid_target_age: "请输入 1 至 120 岁的整数。",
+        flux_unavailable: "年龄生成功能暂不可用，请检查 FLUX.2 服务。",
+        flux_busy: "FLUX.2 正在生成另一张人像，请稍后重试。",
+        flux_timeout: "人像生成超时，请重试。",
+        flux_generation_failed: "人像生成失败，请重试或换一张照片。"
     };
-    return messages[code] || code;
+    return messages[code] || "无法处理照片，请重试。";
 }
 
 function openCameraCapture() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraStatus("Camera is not supported in this browser/context. Use HTTPS or localhost.", true);
-        $("#camera-capture-panel").addClass("active");
-        return;
+    closeCameraCapture();
+    if (gameState.id === "age" && (pc || ensureSessionReady())) {
+        stop();
     }
     cancelUnclaimedCapture();
-    stopCameraTracks();
-    resetCameraPhoto();
+    var flowToken = cameraState.flowToken;
+    updateCameraLabels();
+    $("#camera-target-age").val("");
     $("#camera-capture-panel").addClass("active");
     $("#enter-chat-btn").prop("disabled", true);
-    setCameraStatus("Requesting camera permission...", false);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraStatus("摄像头仅在 HTTPS 或本机地址可用，你也可以选择本地照片。", true);
+        return;
+    }
+    setCameraStatus("正在请求摄像头权限…", false);
     navigator.mediaDevices.getUserMedia({
         video: {
             facingMode: "user",
@@ -389,13 +449,18 @@ function openCameraCapture() {
         },
         audio: false
     }).then(function(stream) {
+        if (flowToken !== cameraState.flowToken) {
+            stream.getTracks().forEach(function(track) { track.stop(); });
+            return;
+        }
         cameraState.stream = stream;
         document.getElementById("camera-preview").srcObject = stream;
         $("#camera-take-photo").prop("disabled", false);
-        setCameraStatus("Camera is ready.", false);
+        setCameraStatus("摄像头已就绪，请正对镜头拍照。", false);
     }).catch(function(error) {
-        console.error(error);
-        setCameraStatus("无法使用摄像头：" + (error.message || error.name), true);
+        if (flowToken === cameraState.flowToken) {
+            setCameraStatus("无法使用摄像头，你可以选择本地照片。", true);
+        }
     });
 }
 
@@ -407,14 +472,16 @@ function captureCameraPhoto() {
     $("#camera-take-photo").prop("disabled", true);
     var countdown = $("#camera-countdown").addClass("active");
     var seconds = 3;
+    var flowToken = cameraState.flowToken;
     countdown.text(seconds);
-    var timer = window.setInterval(function() {
+    cameraState.countdownTimer = window.setInterval(function() {
         seconds -= 1;
         if (seconds > 0) {
             countdown.text(seconds);
             return;
         }
-        window.clearInterval(timer);
+        window.clearInterval(cameraState.countdownTimer);
+        cameraState.countdownTimer = null;
         countdown.removeClass("active").text("");
         var video = document.getElementById("camera-preview");
         var canvas = document.getElementById("camera-canvas");
@@ -423,7 +490,7 @@ function captureCameraPhoto() {
         if (!sourceWidth || !sourceHeight) {
             cameraState.busy = false;
             $("#camera-take-photo").prop("disabled", false);
-            setCameraStatus("Camera frame is not ready yet.", true);
+            setCameraStatus("摄像头画面尚未就绪，请重试。", true);
             return;
         }
         var scale = Math.min(1, 1920 / Math.max(sourceWidth, sourceHeight));
@@ -436,9 +503,12 @@ function captureCameraPhoto() {
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         context.restore();
         canvas.toBlob(function(blob) {
+            if (flowToken !== cameraState.flowToken) {
+                return;
+            }
             cameraState.busy = false;
             if (!blob) {
-                setCameraStatus("Photo capture failed. Please retry.", true);
+                setCameraStatus("拍照失败，请重试。", true);
                 $("#camera-take-photo").prop("disabled", false);
                 return;
             }
@@ -450,59 +520,91 @@ function captureCameraPhoto() {
                 .prop("hidden", false);
             $("#camera-preview, #camera-guide, #camera-take-photo").prop("hidden", true);
             $("#camera-retake, #camera-confirm").prop("hidden", false);
-            setCameraStatus("Photo captured. Confirm to upload.", false);
+            $("#camera-age-field").prop("hidden", gameState.id !== "age");
+            setCameraStatus(gameState.id === "age" ? "照片已就绪，请选择目标年龄。" : "照片已就绪，请确认使用。", false);
         }, "image/jpeg", 0.92);
     }, 1000);
 }
 
-function uploadCameraCapture() {
+async function uploadCameraCapture() {
     if (!cameraState.photoBlob || cameraState.busy) {
         return;
     }
-    cameraState.busy = true;
-    $(
-        "#camera-confirm, #camera-retake, #camera-cancel, " +
-        "#camera-upload-image, #camera-take-photo"
-    ).prop("disabled", true);
-    setCameraStatus("Uploading and checking face...", false);
+    var age = null;
+    if (gameState.id === "age") {
+        var field = document.getElementById("camera-target-age");
+        if (!field.reportValidity()) {
+            return;
+        }
+        age = field.valueAsNumber;
+    }
+    var cameraAvatar = avatarCatalog.find(isCameraAvatar);
+    if (!cameraAvatar || !cameraAvatar.available) {
+        setCameraStatus("自拍数字人暂不可用。", true);
+        return;
+    }
+    var flowToken = cameraState.flowToken;
+    setCameraUploadBusy(true);
+    setCameraStatus(age === null ? "正在检查照片…" : "正在检查照片并用 FLUX.2 生成 " + age + " 岁的你…", false);
     var voiceGroup = $('input[name="camera-voice-group"]:checked').val();
     var form = new FormData();
     form.append("image", cameraState.photoBlob, cameraState.photoFilename);
     form.append("voice_group", voiceGroup);
-    fetch("/api/avatar-captures", {
-        method: "POST",
-        body: form
-    }).then(function(response) {
-        return response.text().then(function(text) {
-            var payload = {};
-            try {
-                payload = JSON.parse(text);
-            } catch (error) {
-                throw new Error("capture_validation_failed");
+    if (age !== null) {
+        form.append("target_age", String(age));
+    }
+    try {
+        var response = await fetch("/api/avatar-captures", { method: "POST", body: form });
+        var payload = await response.json();
+        var data = payload.data;
+        if (!response.ok || payload.code !== 0 || !data || !data.capture_id) {
+            throw new Error(payload.msg || "capture_validation_failed");
+        }
+        if (flowToken !== cameraState.flowToken) {
+            cancelReadyCapture(data.capture_id);
+            return;
+        }
+        if (age !== null && data.target_age !== age) {
+            cancelReadyCapture(data.capture_id);
+            throw new Error("capture_validation_failed");
+        }
+
+        if (age !== null) {
+            var preview = null;
+            var previewPath = "/api/avatar-captures/" + encodeURIComponent(data.capture_id) + "/preview";
+            if (data.preview_image === previewPath) {
+                preview = await fetch(previewPath, { cache: "no-store" }).then(function(result) {
+                    return result.ok ? result.blob() : null;
+                }).catch(function() { return null; });
             }
-            if (!response.ok || payload.code !== 0) {
-                throw new Error(payload.msg || "capture_validation_failed");
+            if (flowToken !== cameraState.flowToken) {
+                cancelReadyCapture(data.capture_id);
+                return;
             }
-            return payload.data;
-        });
-    }).then(function(data) {
+            cameraState.previewUrl = preview ? URL.createObjectURL(preview) : null;
+            cameraAvatar.image = cameraState.previewUrl;
+            resetCameraPhoto();
+        } else {
+            cameraAvatar.image = cameraState.photoUrl;
+        }
         cameraState.captureId = data.capture_id;
-        var cameraAvatar = avatarCatalog.find(isCameraAvatar);
-        cameraAvatar.image = cameraState.photoUrl;
+        cameraState.captureAge = age;
         setCurrentAvatar(cameraAvatar.id);
+        if (age !== null && Number.isFinite(data.generation_seconds)) {
+            $("#conversation-avatar-note").text("已生成 " + age + " 岁的自己，耗时 " + data.generation_seconds.toFixed(1) + " 秒");
+        }
         stopCameraTracks();
         $("#camera-capture-panel").removeClass("active");
-        setCameraStatus("人像检查通过，请在对话准备页连接并开始对话。", false);
         switchPage("conversation");
-    }).catch(function(error) {
-        console.error(error);
-        setCameraStatus(cameraErrorMessage(error.message), true);
-    }).finally(function() {
-        cameraState.busy = false;
-        $("#camera-confirm, #camera-retake, #camera-cancel, #camera-upload-image")
-            .prop("disabled", false);
-        $("#camera-take-photo").prop("disabled", !cameraState.stream);
-    });
+    } catch (error) {
+        if (flowToken === cameraState.flowToken) {
+            setCameraStatus(cameraErrorMessage(error.message), true);
+        }
+    } finally {
+        if (flowToken === cameraState.flowToken) {
+            setCameraUploadBusy(false);
+        }
+    }
 }
 
 function updateConnectionStatus(status) {
@@ -1409,8 +1511,26 @@ function switchPage(page, options) {
         choices: "#choices-page",
         console: "#console-page"
     }[page] || "#avatar-selection-page";
+    if (gameState.id === "age" && target !== "#game-select-page" && !isSelfDialogueReady()) {
+        target = "#avatar-selection-page";
+    }
+    if (target !== "#avatar-selection-page" && $("#camera-capture-panel").hasClass("active")) {
+        closeCameraCapture();
+    }
+    if (target === "#game-select-page" && gameState.id === "age") {
+        if (pc || ensureSessionReady()) {
+            stop();
+        }
+        cancelUnclaimedCapture();
+    }
     $(".page-panel").removeClass("active");
     $(target).addClass("active");
+    if (target === "#avatar-selection-page" && gameState.id === "age") {
+        $("#avatar-selection-page").addClass("photo-only-mode");
+        if (!$("#camera-capture-panel").hasClass("active")) {
+            openCameraCapture();
+        }
+    }
     $("body").toggleClass("stage-mode",
         target === "#choices-page" || (target === "#conversation-page" && !!options.fullscreen));
     if (target === "#conversation-page") {
@@ -1455,16 +1575,17 @@ function updateSelectedAvatarDisplay() {
         return;
     }
 
-    $("#selection-note").text("Current avatar: " + currentAvatar.name);
-    $("#console-avatar-note").text("当前角色：" + currentAvatar.name);
-    $("#conversation-avatar-note").text("当前角色：" + currentAvatar.name);
-    $("#selected-avatar-name").text(currentAvatar.name);
+    var avatarName = isSelfDialogueReady() ? cameraState.captureAge + " 岁的自己" : currentAvatar.name;
+    $("#selection-note").text("Current avatar: " + avatarName);
+    $("#console-avatar-note").text("当前角色：" + avatarName);
+    $("#conversation-avatar-note").text("当前角色：" + avatarName);
+    $("#selected-avatar-name").text(avatarName);
     $("#selected-avatar-description").text(currentAvatar.description);
-    $("#side-avatar-name").text(currentAvatar.name);
+    $("#side-avatar-name").text(avatarName);
     $("#selected-avatar-image")
         .attr("src", currentAvatar.image || currentAvatar.placeholder)
         .attr("data-fallback", currentAvatar.placeholder)
-        .attr("alt", currentAvatar.name);
+        .attr("alt", avatarName);
     $("#video").attr(
         "poster",
         currentAvatar.image || currentAvatar.placeholder
@@ -1496,9 +1617,6 @@ function setCurrentAvatar(avatarId) {
     $('.avatar-card[data-avatar-id="' + currentAvatar.id + '"]').addClass("selected");
     $("#enter-chat-btn").prop("disabled", false);
     updateSelectedAvatarDisplay();
-    if (gameState.id) {
-        $("#game-note").text("已选择游戏「" + (gameState.id === "age" ? "时光对语" : "史境寻声") + "」");
-    }
 }
 
 function renderAvatarCards() {
@@ -1737,6 +1855,15 @@ function negotiate(connection, avatarId, options) {
             updateConnectionStatus("disconnected");
             $("#stop").hide();
             $("#start").show();
+            if (avatarId === "avatarforcing_camera" && ["capture_expired", "capture_not_found"].includes(error.message)) {
+                cancelUnclaimedCapture();
+                switchPage("selection");
+                if (gameState.id !== "age") {
+                    openCameraCapture();
+                }
+                setCameraStatus("人像已过期，请重新拍摄或上传。", true);
+                return;
+            }
             switchPage("console");
             alert(error.message || String(error));
         });
@@ -1744,6 +1871,10 @@ function negotiate(connection, avatarId, options) {
 
 function start(options) {
     options = options || {};
+    if (gameState.id === "age" && !isSelfDialogueReady()) {
+        switchPage("selection");
+        return;
+    }
     if (!currentAvatar) {
         alert("Please choose an avatar first.");
         return;
@@ -1843,6 +1974,7 @@ function stop() {
     closeServerSession(serverSessionId, false);
     if (wasConnected && isCameraAvatar(currentAvatar)) {
         cameraState.captureId = null;
+        cancelUnclaimedCapture();
     }
 }
 
@@ -1971,44 +2103,40 @@ $(document).ready(function() {
             }
         } else {
             cancelUnclaimedCapture();
-            $("#camera-capture-panel").removeClass("active");
-            stopCameraTracks();
+            closeCameraCapture();
             setCurrentAvatar(avatar.id);
             enterConversation();
         }
     });
 
-    /* ---- 互动游戏入口：选中游戏后带着提示开始对话 ---- */
-    var gamePrompts = {
-        age: "我想玩「时光对语」：请你扮演一位数字人，让我通过几轮提问来猜你的年龄。",
-        dynasty: "我想玩「史境寻声」：请你以历史人物的口吻，考我一些关于历代朝代的问题。"
+    var gameNames = {
+        age: "穿越时空和自己对话",
+        dynasty: "穿越时空和历史人物对话"
     };
     $("#game-grid").on("click", ".game-card", function() {
         var gameId = String($(this).data("gameId") || "");
         $("#game-grid .game-card").removeClass("selected");
         $(this).addClass("selected");
         gameState.id = gameId;
-        var label = gameId === "age" ? "时光对语" : "史境寻声";
-        $("#game-note").text("已选择游戏「" + label + "」，进入对话后发送提示语即可开始。");
-        $("#chat-message").val(gamePrompts[gameId] || "");
+        $("#chat-message").val(gameId === "dynasty"
+            ? "我想玩「史境寻声」：请你以历史人物的口吻，考我一些关于历代朝代的问题。"
+            : "");
+        $("#game-next-label").text(gameId === "age" ? "开始自拍" : "选择历史人物");
         $("#game-next-btn").prop("disabled", false);
         renderAvatarCards();
         $("#enter-chat-btn").prop("disabled", !currentAvatar);
+        if (gameId === "age") {
+            $("#game-next-btn").trigger("click");
+        }
     });
 
     $("#game-next-btn").on("click", function() {
         if (!gameState.id) {
             return;
         }
-        $("#selected-game-note").text("当前玩法：" + (gameState.id === "age" ? "时光对语" : "史境寻声"));
+        $("#selected-game-note").text("当前玩法：" + gameNames[gameState.id]);
         renderAvatarCards();
-        if (gameState.id === "age") {
-            $("#avatar-selection-page").addClass("photo-only-mode");
-            switchPage("selection");
-            openCameraCapture();
-            return;
-        }
-        $("#avatar-selection-page").removeClass("photo-only-mode");
+        $("#avatar-selection-page").toggleClass("photo-only-mode", gameState.id === "age");
         switchPage("selection");
     });
 
@@ -2047,16 +2175,17 @@ $(document).ready(function() {
     $("#camera-upload-input").on("change", selectUploadedAvatarImage);
     $("#camera-retake").on("click", function() {
         resetCameraPhoto();
-        setCameraStatus("Adjust position and take another photo.", false);
+        setCameraStatus("请调整位置后重新拍照。", false);
     });
     $("#camera-confirm").on("click", uploadCameraCapture);
     $("#camera-cancel").on("click", function() {
+        if (gameState.id === "age") {
+            switchPage("games");
+            return;
+        }
         cancelUnclaimedCapture();
-        stopCameraTracks();
-        resetCameraPhoto();
-        $("#camera-capture-panel").removeClass("active");
+        closeCameraCapture();
         $("#enter-chat-btn").prop("disabled", !currentAvatar);
-        setCameraStatus("Avatar capture cancelled.", false);
     });
 
     $("#enter-chat-btn").on("click", function() {

@@ -6,6 +6,7 @@ System Volume Information/
 # Python
 __pycache__/
 *.pyc
+.venv-self-avatar/
 
 # 临时文件
 *.bak
