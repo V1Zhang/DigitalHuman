@@ -1,6 +1,44 @@
-## Online msTRCA
+# CGX SSVEP 数字人
 
-新版分屏支持 Online msTRCA。启动命令、EEG 通道和判决行为见 [CGX SSVEP 使用说明](SSVEP_USAGE.md)。
+新版分屏支持 Online msTRCA。以下命令从本仓库根目录执行。
+
+## Windows 安装与启动
+
+1. 安装支持 CUDA 13 的 NVIDIA 驱动、Miniconda 或 Anaconda。连接真实头套时安装 CGX Acquisition。
+2. 下载本仓库 Releases 中的 `ssvep-assets-v1.zip`。资源包包含运行权重和两套离线语音缓存。把 ZIP 保持原样。
+3. 打开 Anaconda PowerShell Prompt，进入克隆后的项目目录。
+
+```powershell
+$Assets = Join-Path $env:USERPROFILE 'Downloads\ssvep-assets-v1.zip'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Setup_SSVEP.ps1 -Assets $Assets
+.\Start_SSVEP.cmd
+```
+
+安装脚本创建项目内的 `.ssvep-env`，安装 Python 3.10、FFmpeg、CUDA 版 PyTorch 和项目依赖，再解包及验证模型、语音资源。需要切换数字人端口时运行 `.Start_SSVEP.cmd --port 8011`。
+
+启动后，在 CGX Acquisition 配对头套并开启 EEG 的 LSL 输出。在网页点「开始连接」→「开始选项对话」→「选项分屏」。显示三个选项后点「开启闪烁」。终端中的 `[LSL]` 确认已连 EEG，`[trial ...]` 给出解码分数。更多判决和诊断方法见 [CGX SSVEP 使用说明](SSVEP_USAGE.md)。
+
+### 打包与发布
+
+在已完成本地安装的项目目录执行下面的命令，可重新生成资源包。
+
+```powershell
+.\.ssvep-env\python.exe -B prepare_ssvep_assets.py --pack
+Get-FileHash .\Live_demo\release\artifacts\ssvep-assets-v1.zip -Algorithm SHA256
+```
+
+将本目录作为 Git 仓库根目录，提交源码和运行说明。模型权重、离线语音、项目虚拟环境和本地 EEG 文件已按路径排除。资源 ZIP 单独作为 GitHub Release 附件分发。GitHub 普通 Git 单文件限额为 100 MiB。 [GitHub 大文件说明](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+
+```powershell
+git init -b main
+git add .
+git status --short
+git commit -m "Prepare standalone SSVEP demo"
+git remote add origin "https://github.com/YOUR_NAME/YOUR_REPO.git"
+git push -u origin main
+```
+
+在该 GitHub 仓库的 **Releases** 创建发布，将 `Live_demo/release/artifacts/ssvep-assets-v1.zip` 附到发布中。原有 LiveTalking 和 AvatarForcing 的许可证文件放在各自目录中。
 
 ## 1. 硬件接线（最简单第一步）
 
@@ -82,18 +120,5 @@ Python 脚本做几件事：
 4. Python 在线 LSL 读取：不打开浏览器，Python 实时读 LSL，控制台打印识别结果，验证在线通路
 5. 全闭环：启动 Python WebSocket，打开浏览器前端刺激界面，注视不同闪烁块，看前端交互触发
 
-```python
-conda activate livetalking
-cd D:\\DigitalHuman1214\\Live_demo
-python start_avatarforcing.py
-```
-
-http://127.0.0.1:8010/dashboard.html
-
-```python
-Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214'
-python sim.py
-python ssvep.py --dry-run --stream-name "CGX Quick-32r Q32r-0685"
-python ssvep.py --stream-name "CGX Quick-32r Q32r-0685" --fallback-after 8 --fallback-index 0
-```
+Windows 上双击 [Start_SSVEP.cmd](Start_SSVEP.cmd)，按 [CGX SSVEP 使用说明](SSVEP_USAGE.md) 开启 LSL 并连接 [数字人控制台](http://127.0.0.1:8010/dashboard.html)。
 

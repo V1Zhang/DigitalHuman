@@ -104,6 +104,7 @@ class OnlineMsTRCATest(unittest.TestCase):
         missing = {**ok, "trial_id": "missing"}
         for kwargs, submits, updates in (
             ({}, [(ok, 1), (missing, 0)], 1),
+            ({"fallback_index": None}, [(ok, 1)], 1),
             ({"threshold": .18, "margin_threshold": .15}, [], 0),
             ({"fallback_index": 2}, [(ok, 1), (missing, 2)], 1),
         ):

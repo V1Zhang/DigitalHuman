@@ -1,0 +1,7 @@
+-r Live_demo/requirements-avatarforcing.txt
+# Verified DTLS pair for aiortc 1.14.0 on Windows.
+cryptography==50.0.2
+openai==3.61.0
+pylsl==1.19.1
+pyOpenSSL==26.4.0
+scipy==1.15.3

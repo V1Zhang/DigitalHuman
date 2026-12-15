@@ -2,22 +2,13 @@
 
 ## Online msTRCA 联动
 
-1. 在 CGX Acquisition 中打开 EEG 的 LSL 输出。使用已有的 `SSVep` 环境启动数字人。
+1. 按 [README 的 Windows 安装步骤](README.md#windows-安装与启动) 准备环境和资源。然后双击 [Start_SSVEP.cmd](Start_SSVEP.cmd)。它用项目内的 `.ssvep-env` 启动数字人，打开 [数字人控制台](http://127.0.0.1:8010/dashboard.html)，并等待 CGX EEG 和网页会话。
+2. 在 CGX Acquisition 中连接头套并开启 EEG 的 LSL 输出。网页点「开始连接」和「开始选项对话」。
+3. 将「选项分屏」置前，看到三个选项后点「开启闪烁」。状态提示会显示是否已连接解码器。终端出现 `[LSL]` 说明已读到 EEG 流，`[trial ...]` 显示该轮的样本数和解码分数。
 
-   ```powershell
-   conda activate SSVep
-   Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214/Live_demo'
-   python start_avatarforcing.py
-   ```
+只检查模型文件和本机 LSL 流可运行 `.Start_SSVEP.cmd --check`。换体验者时，用 Ctrl+C 停止启动窗口后重新运行，以重置在线模板。
 
-2. 打开 [数字人控制台](http://127.0.0.1:8010/dashboard.html)，连接数字人并进入「选项分屏」。可以用控制台里的分屏页，也可以打开独立分屏窗口。使用旧页面时先刷新。
-3. 在另一个终端启动解码器。浏览器与解码器运行在同一台电脑上。切换体验者时，按 Ctrl+C 停止解码器后重新启动，以重置个人模型。
-
-   ```powershell
-   conda activate SSVep
-   Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214'
-   python ssvep_online.py --stream-name 'CGX Quick-32r Q32r-0685' --channels O1,Oz,O2,Pz
-   ```
+模型、对话图谱和语音缓存均从本项目目录读取。若想由启动器顺带打开 CGX Acquisition，可在 PowerShell 中把 `$env:CGX_ACQUISITION_EXE` 设为自己安装的程序路径。也可以手动打开 CGX。
 
 诸葛亮等历史角色使用实时语音合成。需要语音时，先启动项目配置的 GPT-SoVITS 服务（默认 `127.0.0.1:9880`）。本机未启动该语音服务时，视频和剧情选择仍可联调。
 
@@ -28,7 +19,7 @@
 | `full` | 完整窗口。Online msTRCA 打分，选项提交成功后可用于在线更新。 |
 | `partial` | 缺样本或中间断流。各段独立滤波，按在窗内的原始时间与模板比对，按点数合并得分。 |
 | `short` | 所有片段都不足 0.25 秒时，用实际样本做简化的基频匹配。 |
-| `fallback` | 无法从 EEG 得分时，为了继续演示，默认提交第一个选项。可用 `--fallback-option 2` 或 `3` 修改。 |
+| `fallback` | 手工直接运行解码器时可用 `--fallback-option` 指定演示默认项。一键启动没有可用 EEG 时显示拒判。 |
 
 `partial`、`short` 和 `fallback` 都不会更新在线模板。日志会同时显示收到的样本数和参与切分的段数。门限默认关闭，正常窗口和残缺窗口都提交最高分。启用任意一个门限后，低于该门限或没有脑电分数的试次会拒判。以下命令恢复原先的两个门限。
 
@@ -42,11 +33,10 @@ python ssvep_online.py --threshold 0.18 --margin 0.15
 
 ## 连续 FBCCA
 
-在项目根目录下使用已安装 `numpy/scipy/requests/pylsl` 的 `livetalking` 环境：
+在项目根目录激活安装脚本创建的环境。
 
 ```powershell
-conda activate livetalking
-Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214'
+conda activate .\.ssvep-env
 python ssvep.py --dry-run --stream-name "CGX Quick-32r Q32r-0685"
 ```
 

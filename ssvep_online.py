@@ -93,7 +93,7 @@ def run_online(eeg, choices, latency, clock, *, threshold=None, margin_threshold
     use_thresholds = threshold is not None or margin_threshold is not None
     print(f"[msTRCA] Waiting for stimulus epochs in session {choices.sessionid}. "
           f"Score threshold={threshold}, margin threshold={margin_threshold}; "
-          f"no EEG fallback option={fallback_index + 1 if not use_thresholds else 'disabled'}.",
+          f"no EEG fallback option={fallback_index + 1 if not use_thresholds and fallback_index is not None else 'disabled'}.",
           flush=True)
     while True:
         epoch = choices.poll()
@@ -121,7 +121,7 @@ def run_online(eeg, choices, latency, clock, *, threshold=None, margin_threshold
             if not np.isfinite(scores).all():
                 raise ValueError("Non-finite classification scores")
         except (ValueError, np.linalg.LinAlgError) as exc:
-            if use_thresholds:
+            if use_thresholds or fallback_index is None:
                 print(f"[trial {previous_trial}] Rejected: EEG score unavailable ({exc})", flush=True)
                 continue
             index = fallback_index
@@ -177,6 +177,8 @@ def main():
                         help="Optional relative lead over the second score; disabled unless set")
     parser.add_argument("--fallback-option", type=int, choices=(1, 2, 3), default=1,
                         help="1-based choice with no usable EEG and thresholds off (default 1)")
+    parser.add_argument("--no-fallback", action="store_true",
+                        help="Reject epochs with no usable EEG, even when score thresholds are off")
     args = parser.parse_args()
     if not 0 <= args.eeg_wait <= 0.75:
         parser.error("--eeg-wait must be in [0, 0.75]")
@@ -191,12 +193,14 @@ def main():
                      args.window, args.max_gap)
         try:
             with requests.Session() as http:
+                http.trust_env = False
                 choices = DigitalHumanChoices(http, args.server, args.session_id)
                 choices.start(args.window, args.latency)
                 try:
                     run_online(eeg, choices, args.latency, local_clock,
                                threshold=args.threshold, margin_threshold=args.margin,
-                               eeg_wait=args.eeg_wait, fallback_index=args.fallback_option - 1)
+                               eeg_wait=args.eeg_wait,
+                               fallback_index=None if args.no_fallback else args.fallback_option - 1)
                 finally:
                     try:
                         choices.stop()

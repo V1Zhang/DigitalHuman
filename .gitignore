@@ -7,6 +7,7 @@ System Volume Information/
 __pycache__/
 *.pyc
 .venv-self-avatar/
+.ssvep-env/
 
 # 临时文件
 *.bak
@@ -25,3 +26,8 @@ tmp/
 # Live_demo generated audio cache; model weights and runtime files are ignored
 # by Live_demo/.gitignore and Live_demo/AvatarForcing/.gitignore.
 Live_demo/cache/
+Live_demo/data/avatars/
+/.env
+/desk.csv
+/head_rest*.csv
+/*.pdf
