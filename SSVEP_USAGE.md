@@ -1,10 +1,52 @@
 # CGX SSVEP 使用说明
 
-在 `D:\` 下使用已安装 `numpy/scipy/requests/pylsl` 的 `livetalking` 环境：
+## Online msTRCA 联动
+
+1. 在 CGX Acquisition 中打开 EEG 的 LSL 输出。使用已有的 `SSVep` 环境启动数字人。
+
+   ```powershell
+   conda activate SSVep
+   Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214/Live_demo'
+   python start_avatarforcing.py
+   ```
+
+2. 打开 [数字人控制台](http://127.0.0.1:8010/dashboard.html)，连接数字人并进入「选项分屏」。可以用控制台里的分屏页，也可以打开独立分屏窗口。使用旧页面时先刷新。
+3. 在另一个终端启动解码器。浏览器与解码器运行在同一台电脑上。切换体验者时，按 Ctrl+C 停止解码器后重新启动，以重置个人模型。
+
+   ```powershell
+   conda activate SSVep
+   Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214'
+   python ssvep_online.py --stream-name 'CGX Quick-32r Q32r-0685' --channels O1,Oz,O2,Pz
+   ```
+
+诸葛亮等历史角色使用实时语音合成。需要语音时，先启动项目配置的 GPT-SoVITS 服务（默认 `127.0.0.1:9880`）。本机未启动该语音服务时，视频和剧情选择仍可联调。
+
+每轮从闪烁起点跳过 0.14 秒，取 2.5 秒 EEG（500 Hz 时为 1250 点）。窗口结束后先留 0.25 秒给采集软件送样。如果窗口末尾的数据仍未到达，默认最多再等 0.35 秒，可用 `--eeg-wait` 调整。屏幕掉帧、选项状态已改变或数字人正在说话时，现有的试次校验仍然生效。
+
+| 日志 | 判决方式 |
+| --- | --- |
+| `full` | 完整窗口。Online msTRCA 打分，选项提交成功后可用于在线更新。 |
+| `partial` | 缺样本或中间断流。各段独立滤波，按在窗内的原始时间与模板比对，按点数合并得分。 |
+| `short` | 所有片段都不足 0.25 秒时，用实际样本做简化的基频匹配。 |
+| `fallback` | 无法从 EEG 得分时，为了继续演示，默认提交第一个选项。可用 `--fallback-option 2` 或 `3` 修改。 |
+
+`partial`、`short` 和 `fallback` 都不会更新在线模板。日志会同时显示收到的样本数和参与切分的段数。门限默认关闭，正常窗口和残缺窗口都提交最高分。启用任意一个门限后，低于该门限或没有脑电分数的试次会拒判。以下命令恢复原先的两个门限。
+
+```powershell
+python ssvep_online.py --threshold 0.18 --margin 0.15
+```
+
+终端输出 `scores`、所选频率和提交结果。`[msTRCA] update=1` 表示系统确认选择后完成了一次在线更新。频率、相位或实测刷新率改变时，模型会重新初始化。若没有看到任何试次，检查选项分屏是否开启 SSVEP、是否恰好显示三个选项，以及解码器是否连接到了该会话。
+
+[online_mstrca.py](online_mstrca.py) 只负责计算分数和更新模型，[ssvep_eeg.py](ssvep_eeg.py) 从 LSL 读取 EEG 并截取窗口，[ssvep_online.py](ssvep_online.py) 负责联动和选择最高分。[分屏计时](Live_demo/web/ssvep-trials.js) 通过 HTTP 传时间和选项映射，数字人服务无需安装 LSL。
+
+## 连续 FBCCA
+
+在项目根目录下使用已安装 `numpy/scipy/requests/pylsl` 的 `livetalking` 环境：
 
 ```powershell
 conda activate livetalking
-cd D:\
+Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214'
 python ssvep.py --dry-run --stream-name "CGX Quick-32r Q32r-0685"
 ```
 

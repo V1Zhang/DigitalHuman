@@ -1,3 +1,7 @@
+## Online msTRCA
+
+新版分屏支持 Online msTRCA。启动命令、EEG 通道和判决行为见 [CGX SSVEP 使用说明](SSVEP_USAGE.md)。
+
 ## 1. 硬件接线（最简单第一步）
 
 1. 把 **CGX 专属蓝牙 Dongle** 插到电脑 USB 口。设备管理器“通用串行总线控制器”展开，会看到：`USB Serial Converter`，厂商 FTDI，
@@ -80,15 +84,16 @@ Python 脚本做几件事：
 
 ```python
 conda activate livetalking
-cd D:\DigitalHuman\Live_demo
+cd D:\\DigitalHuman1214\\Live_demo
 python start_avatarforcing.py
 ```
 
 http://127.0.0.1:8010/dashboard.html
 
 ```python
+Set-Location 'D:/WorkingFolder/SLAI/DigitalHuman1214'
 python sim.py
 python ssvep.py --dry-run --stream-name "CGX Quick-32r Q32r-0685"
-python "D:\ssvep.py" --stream-name "CGX Quick-32r Q32r-0685" --fallback-after 8 --fallback-index 0
+python ssvep.py --stream-name "CGX Quick-32r Q32r-0685" --fallback-after 8 --fallback-index 0
 ```
 

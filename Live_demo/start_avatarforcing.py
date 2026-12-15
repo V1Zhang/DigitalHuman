@@ -5,6 +5,7 @@ import json
 import argparse
 import multiprocessing as mp
 import os
+import tempfile
 from pathlib import Path
 import sys
 
@@ -194,7 +195,7 @@ def validate_startup(require_cuda: bool = True):
     capture_root = Path(
         os.environ.get(
             "LIVETALKING_CAMERA_CAPTURE_ROOT",
-            "/tmp/livetalking-avatar-captures",
+            str(Path(tempfile.gettempdir()) / "livetalking-avatar-captures"),
         )
     )
     try:

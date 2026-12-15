@@ -19,6 +19,7 @@ from requests.exceptions import ChunkedEncodingError
 from choice.echomimicv3_cache import ChoiceEchoMimicV3CacheStore
 from choice.graph_provider import GraphProvider
 from choice.story_provider import StoryProvider
+from choice.story_tts import cache_path as story_tts_cache_path, spoken_text, voice_fingerprint
 from choice.media_cache import ProfileAwareMediaCache
 from choice.transition_policy import TransitionPolicy
 from utils.logger import logger
@@ -564,24 +565,36 @@ class ChoiceOrchestrator:
             },
         }
 
-    @staticmethod
-    def _speak_story_node(avatar_session, story: dict, node: dict, reply: str = "") -> None:
+    def _speak_story_node(self, avatar_session, story: dict, node: dict, reply: str = "") -> None:
         ending = story["endings"].get(node.get("ending_id"), {})
         # Story narration (including ending prose) is shown on screen only.
-        text = reply if ending else node.get("text", "")
-        if text.startswith("（"):
-            text = text.partition("）")[2]
-        if "：" in text and text.split("：", 1)[0] in {
-            "羽扇一顿，笑意舒展", "神色黯淡", "笑意浅浅", "从容答道",
-            "默然片刻", "羽扇轻扬", "神色凝重", "羽扇轻摇，眼底清明",
-            "展扇一笑", "羽扇轻扬，神色安然", "笑", "神色淡下",
-        }:
-            text = text.split("：", 1)[1]
+        text = spoken_text(reply if ending else node.get("text", ""))
         if text:
-            avatar_session.put_msg_txt(text, {
+            playback_token = avatar_session.current_playback_token()
+            datainfo = {
                 "choice": {"node_id": node.get("node_id", "")},
-                "playback_id": avatar_session.current_playback_token(),
-            })
+                "playback_id": playback_token,
+            }
+            try:
+                opt = avatar_session.opt
+                fingerprint = voice_fingerprint(opt.REF_FILE, opt.REF_TEXT or "")
+                path = story_tts_cache_path(
+                    self.project_root / "cache" / "story_tts",
+                    story["story_id"], fingerprint, text,
+                )
+                if path.is_file():
+                    audio = np.load(path, allow_pickle=False)
+                    if (audio.ndim == 1 and audio.size > 0 and audio.dtype == np.float32
+                            and np.isfinite(audio).all() and np.max(np.abs(audio)) <= 1.0):
+                        self._submit_playback(
+                            avatar_session, playback_token,
+                            avatar_session.play_audio_stream, audio, datainfo, playback_token,
+                        )
+                        return
+                    logger.warning("invalid story TTS cache: %s", path)
+            except Exception:
+                logger.exception("load story TTS cache failed; using live TTS")
+            avatar_session.put_msg_txt(text, datainfo)
 
     def _init_story_session(self, avatar_session, story_id: str) -> dict[str, Any]:
         story = self.story_provider.load(story_id)
@@ -629,11 +642,16 @@ class ChoiceOrchestrator:
             result["selected_choice_id"] = choice_id
             return result
 
-    def init_session(self, avatar_session, tree_id: str) -> dict[str, Any]:
+    def init_session(
+        self,
+        avatar_session,
+        tree_id: str,
+        speak_greeting: bool = False,
+    ) -> dict[str, Any]:
         if self.story_provider.has(tree_id):
             return self._init_story_session(avatar_session, tree_id)
         if tree_id == "daily_chat":
-            return self._init_graph_session(avatar_session, tree_id)
+            return self._init_graph_session(avatar_session, tree_id, speak_greeting)
         state = self._ensure_state(avatar_session)
         root = self.provider.get_root(tree_id)
         with state["lock"]:
@@ -651,7 +669,12 @@ class ChoiceOrchestrator:
             "current": self._serialize_node(avatar_session, root),
         }
 
-    def _init_graph_session(self, avatar_session, graph_id: str) -> dict[str, Any]:
+    def _init_graph_session(
+        self,
+        avatar_session,
+        graph_id: str,
+        speak_greeting: bool = False,
+    ) -> dict[str, Any]:
         graph = self.graph_provider.load_graph(graph_id)
         state = self._ensure_state(avatar_session)
         with state["lock"]:
@@ -691,7 +714,7 @@ class ChoiceOrchestrator:
             )
             payload = self._serialize_graph_state(avatar_session, state)
             offered_choices = list(state.get("offered_choices", []))
-        if self._llm_dialogue_available(avatar_session):
+        if speak_greeting and self._llm_dialogue_available(avatar_session):
             self._speak_llm_greeting(avatar_session, offered_choices)
         return payload
 

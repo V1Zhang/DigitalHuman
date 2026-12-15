@@ -327,7 +327,6 @@ def main():
     appasync["camera_capture_manager"] = camera_capture_manager
     appasync["rtc_manager"] = rtc_manager
 
-    setup_routes(appasync)
     async def api_get_ssvep_choice(request):
         with ssvep_lock:
             return web.json_response(ssvep_data)

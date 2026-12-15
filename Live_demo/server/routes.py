@@ -12,6 +12,7 @@ from server.camera_capture_manager import (
     CameraCaptureError,
 )
 from server.session_manager import session_manager
+from server.ssvep_trials import SsvepTrials
 from llm_registry import api_key, public_options, resolve
 from utils.logger import logger
 
@@ -528,7 +529,12 @@ async def choice_init(request):
         orchestrator = request.app.get("choice_orchestrator")
         if orchestrator is None:
             return json_error("choice orchestrator not configured")
-        payload = orchestrator.init_session(avatar_session, tree_id)
+        payload = orchestrator.init_session(
+            avatar_session,
+            tree_id,
+            speak_greeting=parse_json_bool(params.get("speak_greeting"), False),
+        )
+        request.app["ssvep_trials"].choice_changed(str(sessionid))
         return json_ok(data=payload)
     except Exception as exc:
         logger.exception("choice_init exception:")
@@ -548,6 +554,13 @@ async def choice_select(request):
         orchestrator = request.app.get("choice_orchestrator")
         if orchestrator is None:
             return json_error("choice orchestrator not configured")
+        trials = request.app["ssvep_trials"]
+        if "ssvep_token" in params or "ssvep_trial_id" in params:
+            state = orchestrator.get_state(avatar_session)
+            if not trials.can_select(str(sessionid), params.get("ssvep_token"),
+                                     params.get("ssvep_trial_id"), choice_id, state,
+                                     avatar_session.is_speaking()):
+                raise ChoiceConflict("ssvep_trial_expired", state)
         payload = orchestrator.select_choice(
             avatar_session,
             choice_id=choice_id,
@@ -559,6 +572,8 @@ async def choice_select(request):
                 else None
             ),
         )
+        if payload.get("selected_choice_id") == choice_id:
+            trials.choice_changed(str(sessionid))
         return json_ok(data=payload)
     except ChoiceConflict as exc:
         logger.info("choice_select conflict: %s", exc)
@@ -579,6 +594,9 @@ async def choice_state(request):
         if orchestrator is None:
             return json_error("choice orchestrator not configured")
         payload = orchestrator.get_state(avatar_session)
+        config = request.app["ssvep_trials"].config(str(sessionid), avatar_session.is_speaking())
+        if config is not None:
+            payload["ssvep_trial"] = config
         return json_ok(data=payload)
     except Exception as exc:
         logger.exception("choice_state exception:")
@@ -597,10 +615,59 @@ async def choice_reset(request):
             return json_error("choice orchestrator not configured")
         avatar_session.flush_talk(reason="choice_reset")
         payload = orchestrator.reset_session(avatar_session)
+        request.app["ssvep_trials"].choice_changed(str(sessionid))
         return json_ok(data=payload)
     except Exception as exc:
         logger.exception("choice_reset exception:")
         return json_error(str(exc))
+
+
+async def ssvep_config(request):
+    try:
+        params = await request.json()
+        sessionid = str(params["sessionid"])
+        trials = request.app["ssvep_trials"]
+        if "stop_token" in params:
+            trials.stop(sessionid, params["stop_token"])
+            return json_ok(data={})
+        if get_session(request, sessionid) is None:
+            return json_error("session not found", status=404)
+        config = trials.start(sessionid, float(params["window"]), float(params["latency"]))
+        return json_ok(data=config)
+    except (KeyError, TypeError, ValueError) as exc:
+        return json_error(str(exc), status=400)
+
+
+async def ssvep_epoch(request):
+    try:
+        params = await request.json()
+        sessionid = str(params["sessionid"])
+        avatar = get_session(request, sessionid)
+        if avatar is None:
+            return json_error("session not found", status=404)
+        state = request.app["choice_orchestrator"].get_state(avatar)
+        published = request.app["ssvep_trials"].publish(
+            sessionid, state, avatar.is_speaking(), params,
+        )
+        return json_ok(data={"published": published})
+    except (KeyError, TypeError, ValueError) as exc:
+        return json_error(str(exc), status=400)
+
+
+async def ssvep_poll(request):
+    try:
+        params = await request.json()
+        sessionid = str(params["sessionid"])
+        avatar = get_session(request, sessionid)
+        if avatar is None:
+            return json_error("session not found", status=404)
+        state = request.app["choice_orchestrator"].get_state(avatar)
+        epoch = request.app["ssvep_trials"].poll(
+            sessionid, params["token"], state, avatar.is_speaking(),
+        )
+        return json_ok(data={"epoch": epoch})
+    except (KeyError, TypeError, ValueError) as exc:
+        return json_error(str(exc), status=409)
 
 
 async def create_avatar_capture(request):
@@ -686,6 +753,7 @@ async def close_session(request):
         closed = await rtc_manager.close_session(sessionid)
         if not closed:
             return json_error("session not found", status=404)
+        request.app["ssvep_trials"].stop(sessionid)
         return json_ok()
     except Exception:
         logger.exception("close_session exception:")
@@ -722,6 +790,7 @@ def setup_routes(app):
     asset_avatar_root = DEFAULT_ASSET_AVATAR_ROOT
     app.cleanup_ctx.append(camera_capture_cleanup_context)
     app["camera_capture_semaphore"] = asyncio.Semaphore(2)
+    app["ssvep_trials"] = SsvepTrials()
 
     app.router.add_post("/human", human)
     app.router.add_post("/humanaudio", humanaudio)
@@ -733,6 +802,9 @@ def setup_routes(app):
     app.router.add_post("/choice/select", choice_select)
     app.router.add_post("/choice/state", choice_state)
     app.router.add_post("/choice/reset", choice_reset)
+    app.router.add_post("/choice/ssvep/config", ssvep_config)
+    app.router.add_post("/choice/ssvep/epoch", ssvep_epoch)
+    app.router.add_post("/choice/ssvep/poll", ssvep_poll)
     app.router.add_get("/api/avatars", list_avatars)
     app.router.add_get("/api/avatar-preview/{avatar_id}", avatar_preview)
     app.router.add_get("/api/sessions", list_sessions)

@@ -64,6 +64,19 @@ class StoryGraphTest(unittest.TestCase):
         self.assertEqual(profile["voice_group"], "")
         self.assertTrue(Path(profile["reference_image_path"]).is_file())
 
+    def test_only_character_speech_is_cached(self):
+        provider = load_module("story_provider_speech_test", ROOT / "choice" / "story_provider.py")
+        speech = load_module("story_tts_test", ROOT / "choice" / "story_tts.py")
+        story = provider.StoryProvider(ROOT / "data" / "story_graphs").load("zhuge_liang")
+        lines = speech.spoken_lines(story)
+        self.assertEqual(len(lines), 121)
+        self.assertIn(story["nodes"]["opening"]["text"], lines)
+        self.assertNotIn(story["nodes"]["opening"]["narration"], lines)
+        self.assertNotIn(story["nodes"]["opening"]["options"][0]["text"], lines)
+        self.assertNotIn(story["endings"]["ending_1"]["text"], lines)
+        self.assertIn("先生能读懂这份两难，你我已是知己。", lines)
+        self.assertNotIn("羽扇一顿，笑意舒展：先生能读懂这份两难，你我已是知己。", lines)
+
 
 if __name__ == "__main__":
     unittest.main()

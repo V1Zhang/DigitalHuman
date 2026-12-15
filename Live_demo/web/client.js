@@ -58,7 +58,6 @@ var choiceState = {
     current: null,
     path: [],
     stateVersion: 0,
-    clientSeq: 0,
     playbackId: 0
 };
 var choiceDisplayWindow = null;
@@ -101,10 +100,28 @@ var ssvepState = {
     rafId: null,
     startTime: null,
     actualFps: 60,
+    refreshReady: false,
     defaultFrequencies: [12.8, 11.2, 8.8],
     defaultPhases: [0, 0, 0],
     targets: []
 };
+
+var ssvepTrials = typeof SsvepStimulusTrials === "undefined" ? null
+    : new SsvepStimulusTrials(function(marker) {
+        fetch("/choice/ssvep/epoch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(marker)
+        }).then(function(response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+        }).catch(function(error) {
+            console.warn("SSVEP epoch could not be sent:", error);
+        });
+    });
+
+document.addEventListener("visibilitychange", function() {
+    if (document.hidden && ssvepTrials) ssvepTrials.reset();
+});
 
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function(ch) {
@@ -508,6 +525,16 @@ function updateConnectionStatus(status) {
             statusText.text("disconnected");
             break;
     }
+    if (!choiceDisplayMode) {
+        try {
+            localStorage.setItem("livetalking.connectionStatus", status);
+            if (currentAvatar) {
+                localStorage.setItem("livetalking.avatarId", currentAvatar.id);
+            }
+        } catch (error) {
+            console.warn("Unable to share connection status", error);
+        }
+    }
 }
 
 function addChatMessage(message, type) {
@@ -745,18 +772,16 @@ function isConversationPageActive() {
 }
 
 function refreshConversationFocusMode() {
-    var activeConversation = isConversationPageActive() && ensureSessionReady();
     var hasChoices = ssvepState.targets.length > 0;
     if (choiceDisplayMode) {
         $("body").addClass("choice-selection-mode");
-        if (hasChoices && ssvepState.enabled) {
+        if (hasChoices && ssvepState.enabled && !ssvepState.rafId) {
             startSsvepFlicker();
         } else if (!hasChoices) {
             stopSsvepFlicker();
         }
         return;
     }
-    var displayWindowOpen = choiceDisplayWindow && !choiceDisplayWindow.closed;
     // 选项只在「选项分屏」页展示：对话页保持人物全屏，不叠加选项层
     var showChoiceOverlay = false;
 
@@ -785,6 +810,21 @@ function publishChoiceDisplaySession(sessionId) {
     }
 }
 
+function publishChoiceDisplayState(payload) {
+    if (choiceDisplayMode || !payload || !payload.current) {
+        return;
+    }
+    try {
+        localStorage.setItem("livetalking.choiceDisplayState", JSON.stringify({
+            sessionid: String(document.getElementById("sessionid").value || "0"),
+            payload: payload,
+            updatedAt: Date.now()
+        }));
+    } catch (error) {
+        console.warn("Unable to share choice display state", error);
+    }
+}
+
 function adoptChoiceDisplaySession(sessionId) {
     if (!choiceDisplayMode || !sessionId || sessionId === "0") {
         return;
@@ -792,23 +832,67 @@ function adoptChoiceDisplaySession(sessionId) {
     document.getElementById("sessionid").value = sessionId;
     choiceState.dialogStarted = true;
     setSsvepEnabled(true);
+    var sharedState = localStorage.getItem("livetalking.choiceDisplayState");
+    if (sharedState) {
+        try {
+            var stateMessage = JSON.parse(sharedState);
+            if (String(stateMessage.sessionid) === String(sessionId) && stateMessage.payload) {
+                renderChoiceState(stateMessage.payload);
+            }
+        } catch (error) {
+            console.warn("Invalid choice display state", error);
+        }
+    }
     startChoiceRemotePolling();
 }
 
-function openChoiceDisplay() {
+function launchChoiceDisplayWindow(existingWindow) {
     var url = new URL(window.location.href);
     url.searchParams.set("display", "choices");
-    choiceDisplayWindow = window.open(
+    choiceDisplayWindow = existingWindow || window.open(
         url.toString(),
         "liveTalkingChoiceDisplay",
-        "popup=yes,width=1440,height=900"
+        "popup=yes,resizable=yes,scrollbars=no,width=1440,height=900,left=80,top=60"
     );
     if (!choiceDisplayWindow) {
         $("#choice-note").text("浏览器阻止了分屏窗口，请允许弹出窗口后重试。");
         return;
     }
+    if (existingWindow) {
+        choiceDisplayWindow.location.href = url.toString();
+    }
     $("body").addClass("choice-display-host");
     refreshConversationFocusMode();
+}
+
+function openChoiceDisplay() {
+    if (choiceDisplayMode) {
+        return;
+    }
+    if (!ensureSessionReady()) {
+        alert("请先连接数字人，再打开分屏窗口。");
+        return;
+    }
+    var popup = window.open(
+        "about:blank",
+        "liveTalkingChoiceDisplay",
+        "popup=yes,resizable=yes,scrollbars=no,width=1440,height=900,left=80,top=60"
+    );
+    if (!popup) {
+        $("#choice-note").text("浏览器阻止了分屏窗口，请允许弹出窗口后重试。");
+        return;
+    }
+    if (choiceState.initialized) {
+        launchChoiceDisplayWindow(popup);
+        return;
+    }
+    requestChoiceInit({ speakGreeting: false }).then(function(ok) {
+        if (ok) {
+            launchChoiceDisplayWindow(popup);
+        } else if (!popup.closed) {
+            popup.close();
+        }
+    });
 }
 
 function formatFrequency(value) {
@@ -835,8 +919,9 @@ function getChoicePhase(choice) {
     return ssvepState.defaultPhases[0];
 }
 
-function ssvepIntensity(frequency, phase, elapsedSeconds) {
-    return 0.55 + 0.45 * Math.sin(2 * Math.PI * frequency * elapsedSeconds + phase * Math.PI);
+function ssvepIntensity(frequency, phase, elapsedSeconds, phaseAligned) {
+    var angle = 2 * Math.PI * frequency * elapsedSeconds + phase * Math.PI;
+    return 0.55 + 0.45 * (phaseAligned ? Math.cos(angle) : Math.sin(angle));
 }
 
 function estimateRefreshRate(sampleFrames) {
@@ -913,6 +998,7 @@ function resetSsvepButtonVisuals() {
 }
 
 function stopSsvepFlicker() {
+    if (ssvepTrials) ssvepTrials.reset();
     if (ssvepState.rafId !== null && window.cancelAnimationFrame) {
         window.cancelAnimationFrame(ssvepState.rafId);
         ssvepState.rafId = null;
@@ -932,12 +1018,36 @@ function startSsvepFlicker() {
         .addClass("ssvep-enabled")
         .toggleClass("ssvep-original-color", ssvepState.originalColor);
     function tick(now) {
-        if (ssvepState.startTime === null) ssvepState.startTime = now;
-        var elapsedSeconds = (now - ssvepState.startTime) / 1000;
+        var phaseAligned = Boolean(ssvepTrials && ssvepTrials.config);
+        var elapsedSeconds;
+        if (phaseAligned) {
+            var popupOpen = !choiceDisplayMode && choiceDisplayWindow && !choiceDisplayWindow.closed;
+            var ready = !document.hidden && !popupOpen && ssvepState.refreshReady &&
+                ssvepState.targets.length === 3;
+            elapsedSeconds = ssvepTrials.frame(now, ready, function(token, sequence, onset) {
+                return {
+                    token: token,
+                    sessionid: String(document.getElementById("sessionid").value),
+                    trial_id: performance.timeOrigin + "-" + sequence,
+                    state_version: choiceState.stateVersion,
+                    playback_id: choiceState.playbackId,
+                    onset_unix_ms: performance.timeOrigin + onset,
+                    choice_ids: ssvepState.targets.map(function(target) { return target.choiceId; }),
+                    plan: {
+                        actual_freqs: ssvepState.targets.map(function(target) { return target.frequency; }),
+                        actual_phases_rad: ssvepState.targets.map(function(target) { return target.phase * Math.PI; }),
+                        refresh_hz: ssvepState.actualFps
+                    }
+                };
+            });
+        } else {
+            if (ssvepState.startTime === null) ssvepState.startTime = now;
+            elapsedSeconds = (now - ssvepState.startTime) / 1000;
+        }
         ssvepState.targets.forEach(function(target) {
             if (!target.element) return;
-            var intensity = ssvepIntensity(target.frequency, target.phase || 0, elapsedSeconds);
-            target.element.style.filter = "brightness(" + intensity + ")";
+            target.element.style.filter = elapsedSeconds === null ? "" : "brightness(" +
+                ssvepIntensity(target.frequency, target.phase || 0, elapsedSeconds, phaseAligned) + ")";
         });
         ssvepState.rafId = window.requestAnimationFrame(tick);
     }
@@ -957,7 +1067,9 @@ function setSsvepEnabled(enabled) {
     ssvepState.enabled = Boolean(enabled);
     $("#ssvep-toggle").prop("checked", ssvepState.enabled);
     $("#ssvep-toggle-mirror").prop("checked", ssvepState.enabled);
+    $("#ssvep-flash-btn").text(ssvepState.enabled ? "关闭闪烁" : "开启闪烁");
     if (ssvepState.enabled) {
+        ssvepState.refreshReady = false;
         startSsvepFlicker();
         refreshConversationFocusMode();
         estimateRefreshRate(90).then(function(fps) {
@@ -965,6 +1077,7 @@ function setSsvepEnabled(enabled) {
                 return;
             }
             ssvepState.actualFps = fps;
+            ssvepState.refreshReady = true;
             updateSsvepStatus();
         });
     } else {
@@ -1009,6 +1122,7 @@ function choiceStateKey(payload) {
 }
 
 function stopChoiceRemotePolling() {
+    if (ssvepTrials) ssvepTrials.configure(null);
     if (choicePollTimer !== null) {
         clearTimeout(choicePollTimer);
         choicePollTimer = null;
@@ -1041,9 +1155,11 @@ function startChoiceRemotePolling() {
             if (controller.signal.aborted ||
                 String(document.getElementById("sessionid").value) !== sid ||
                 revision !== choiceRenderRevision) return;
-            if (payload.code === 0 && payload.data && payload.data.current &&
-                choiceStateKey(payload.data) !== choiceRenderedKey) {
-                renderChoiceState(payload.data);
+            if (payload.code === 0 && payload.data) {
+                if (ssvepTrials) ssvepTrials.configure(payload.data.ssvep_trial || null);
+                if (payload.data.current && choiceStateKey(payload.data) !== choiceRenderedKey) {
+                    renderChoiceState(payload.data);
+                }
             }
         } catch (error) {
             if (!controller.signal.aborted) {
@@ -1078,7 +1194,8 @@ function renderChoiceState(payload) {
     choiceState.path = payload.path || [];
     choiceState.treeId = payload.graph_id || payload.tree_id || choiceState.treeId;
     choiceState.stateVersion = Number(payload.state_version || choiceState.stateVersion || 0);
-    choiceState.playbackId = Number(payload.playback_id || choiceState.playbackId || 0);
+    choiceState.playbackId = payload.playback_id ?? 0;
+    publishChoiceDisplayState(payload);
 
     var currentText = payload.current.display_text || payload.current.answer_text || "";
     $("#choice-answer").text(currentText);
@@ -1140,7 +1257,8 @@ function renderChoiceState(payload) {
     }
 }
 
-function requestChoiceInit() {
+function requestChoiceInit(options) {
+    options = options || {};
     if (!ensureSessionReady()) {
         alert("请先连接数字人，再进入选项分屏。");
         return Promise.resolve(false);
@@ -1151,7 +1269,8 @@ function requestChoiceInit() {
     return fetch("/choice/init", {
         body: JSON.stringify({
             sessionid: String(document.getElementById("sessionid").value),
-            graph_id: choiceState.treeId
+            graph_id: choiceState.treeId,
+            speak_greeting: options.speakGreeting !== false
         }),
         headers: {
             "Content-Type": "application/json"
@@ -1164,7 +1283,6 @@ function requestChoiceInit() {
             throw new Error(payload.msg || "choice init failed");
         }
         renderChoiceState(payload.data);
-        choiceState.clientSeq = 0;
         return true;
     }).catch(function(error) {
         console.error(error);
@@ -1192,6 +1310,18 @@ function openChoicesPage() {
     });
 }
 
+function startConversation() {
+    if (!ensureSessionReady()) {
+        start({ fullscreen: true, speakGreeting: true });
+        return;
+    }
+    requestChoiceInit({ speakGreeting: true }).then(function(ok) {
+        if (ok) {
+            switchPage("conversation", { fullscreen: true });
+        }
+    });
+}
+
 function requestChoiceReset() {
     if (!ensureSessionReady()) {
         alert("Please start the connection first.");
@@ -1215,7 +1345,6 @@ function requestChoiceReset() {
             throw new Error(payload.msg || "choice reset failed");
         }
         renderChoiceState(payload.data);
-        choiceState.clientSeq = 0;
     }).catch(function(error) {
         console.error(error);
         choiceState.dialogStarted = false;
@@ -1230,19 +1359,18 @@ function requestChoiceSelect(choiceId) {
         return;
     }
 
+    if (ssvepTrials) ssvepTrials.reset();
+
     var selectedButton = $('#choice-options .choice-btn[data-choice-id="' + choiceId + '"]');
     var selectedLabel = selectedButton.find(".choice-text").text().trim() || selectedButton.text().trim();
     $("#choice-options .choice-btn").prop("disabled", true);
     choiceState.dialogStarted = true;
     refreshConversationFocusMode();
-    choiceState.clientSeq += 1;
-    var requestSeq = choiceState.clientSeq;
     fetch("/choice/select", {
         body: JSON.stringify({
             sessionid: String(document.getElementById("sessionid").value),
             choice_id: choiceId,
             interrupt: true,
-            client_seq: requestSeq,
             expected_state_version: choiceState.stateVersion
         }),
         headers: {
@@ -1359,6 +1487,11 @@ function setCurrentAvatar(avatarId) {
     }
 
     currentAvatar = nextAvatar;
+    try {
+        localStorage.setItem("livetalking.avatarId", currentAvatar.id);
+    } catch (error) {
+        console.warn("Unable to share avatar selection", error);
+    }
     $(".avatar-card").removeClass("selected");
     $('.avatar-card[data-avatar-id="' + currentAvatar.id + '"]').addClass("selected");
     $("#enter-chat-btn").prop("disabled", false);
@@ -1454,6 +1587,15 @@ function loadAvatarCatalog() {
         .then(function(data) {
             var avatars = Array.isArray(data.avatars) ? data.avatars : [];
             avatarCatalog = normalizeAvatarCatalog(avatars);
+            try {
+                var sharedAvatarId = localStorage.getItem("livetalking.avatarId");
+                var sharedAvatar = getAvatarById(sharedAvatarId);
+                if (sharedAvatar && sharedAvatar.available) {
+                    currentAvatar = sharedAvatar;
+                }
+            } catch (error) {
+                console.warn("Unable to restore shared avatar selection", error);
+            }
             renderAvatarCards();
 
             if (avatarCatalog.length === 0) {
@@ -1496,7 +1638,8 @@ function closeServerSession(sessionid, beacon) {
     }).catch(function() {});
 }
 
-function negotiate(connection, avatarId) {
+function negotiate(connection, avatarId, options) {
+    options = options || {};
     connection.addTransceiver("video", { direction: "recvonly" });
     connection.addTransceiver("audio", { direction: "recvonly" });
 
@@ -1578,6 +1721,9 @@ function negotiate(connection, avatarId) {
             return connection.setRemoteDescription(answer).then(function() {
                 if (pc === connection) {
                     startChoiceRemotePolling();
+                    if (options.speakGreeting) {
+                        return requestChoiceInit({ speakGreeting: true });
+                    }
                 }
             });
         })
@@ -1661,7 +1807,7 @@ function start(options) {
     document.getElementById("stop").style.display = "inline-block";
     updateConnectionStatus("connecting");
     switchPage("conversation", { fullscreen: options.fullscreen !== false });
-    negotiate(connection, avatarId);
+    negotiate(connection, avatarId, options);
 }
 
 function stop() {
@@ -1680,7 +1826,6 @@ function stop() {
     choiceState.current = null;
     choiceState.path = [];
     choiceState.stateVersion = 0;
-    choiceState.clientSeq = 0;
     choiceState.playbackId = 0;
     $("#choice-answer").text("Start the connection, then start the choice dialog here.");
     $("#choice-path").text("Path: not initialized");
@@ -1731,10 +1876,22 @@ window.onbeforeunload = function(e) {
     return "确定离开当前页面吗？";
 };
 
+window.addEventListener("message", function(event) {
+    var data = event.data || {};
+    if (choiceDisplayMode || data.type !== "livetalking-display-nav") {
+        return;
+    }
+    if (data.page === "console") {
+        switchPage("console");
+    } else if (data.page === "conversation") {
+        switchPage("conversation", { fullscreen: true });
+    }
+});
+
 $(document).ready(function() {
     if (choiceDisplayMode) {
         $("body").addClass("choice-display-page choice-selection-mode");
-        switchPage("conversation");
+        switchPage("choices");
         var stored = localStorage.getItem("livetalking.choiceDisplaySession");
         if (stored) {
             try {
@@ -1744,6 +1901,30 @@ $(document).ready(function() {
             }
         }
         window.addEventListener("storage", function(event) {
+            if (event.key === "livetalking.connectionStatus" && event.newValue) {
+                updateConnectionStatus(event.newValue);
+                return;
+            }
+            if (event.key === "livetalking.avatarId" && event.newValue) {
+                var sharedAvatar = getAvatarById(event.newValue);
+                if (sharedAvatar) {
+                    currentAvatar = sharedAvatar;
+                    updateSelectedAvatarDisplay();
+                }
+                return;
+            }
+            if (event.key === "livetalking.choiceDisplayState" && event.newValue) {
+                try {
+                    var stateMessage = JSON.parse(event.newValue);
+                    var activeSession = String(document.getElementById("sessionid").value || "0");
+                    if (choiceDisplayMode && String(stateMessage.sessionid) === activeSession) {
+                        renderChoiceState(stateMessage.payload);
+                    }
+                } catch (error) {
+                    console.warn("Invalid choice display state update", error);
+                }
+                return;
+            }
             if (event.key !== "livetalking.choiceDisplaySession" || !event.newValue) {
                 return;
             }
@@ -1755,10 +1936,16 @@ $(document).ready(function() {
         });
     }
     updateConnectionStatus("disconnected");
+    if (choiceDisplayMode) {
+        var sharedStatus = localStorage.getItem("livetalking.connectionStatus");
+        if (sharedStatus) {
+            updateConnectionStatus(sharedStatus);
+        }
+    }
     loadAvatarCatalog();
     updateSsvepStatus();
     initializeVideoViewport();
-    switchPage(choiceDisplayMode ? "conversation" : "games", {
+    switchPage(choiceDisplayMode ? "choices" : "games", {
         fullscreen: choiceDisplayMode
     });
 
@@ -1882,16 +2069,8 @@ $(document).ready(function() {
     $("#conversation-connect-btn").on("click", function() {
         start({ fullscreen: false });
     });
-    $("#conversation-start-btn").on("click", function() {
-        if (ensureSessionReady()) {
-            switchPage("conversation", { fullscreen: true });
-        } else {
-            start({ fullscreen: true });
-        }
-    });
-    $("#conversation-choices-btn").on("click", function() {
-        openChoicesPage();
-    });
+    $("#conversation-start-btn").on("click", startConversation);
+    $("#conversation-choices-btn").on("click", openChoiceDisplay);
 
     $("#back-to-selection-btn").on("click", function() {
         stop();
@@ -1901,16 +2080,37 @@ $(document).ready(function() {
     // ---- 三页导航：控制台 / 对话全屏 / 选项分屏 ----
     $("#nav-btn-console").on("click", function() { switchPage("console"); });
     $("#nav-btn-stage").on("click", function() { switchPage("conversation"); });
-    $("#nav-btn-choices").on("click", openChoicesPage);
-    $("#console-choices-btn").on("click", openChoicesPage);
+    $("#nav-btn-choices").on("click", openChoiceDisplay);
+    $("#console-choices-btn").on("click", openChoiceDisplay);
     $("#console-stage-btn").on("click", function() { switchPage("conversation"); });
     $("#stage-back-btn").on("click", function() { switchPage("console"); });
-    $("#stage-choices-btn").on("click", openChoicesPage);
-    $("#choices-stage-btn").on("click", function() { switchPage("conversation"); });
-    $("#choices-console-btn").on("click", function() { switchPage("console"); });
-    $("#choice-display-btn").on("click", function() { switchPage("choices"); });
+    $("#stage-choices-btn").on("click", openChoiceDisplay);
+    $("#choices-stage-btn").on("click", function() {
+        if (choiceDisplayMode) {
+            if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({ type: "livetalking-display-nav", page: "conversation" }, "*");
+            }
+            window.close();
+            return;
+        }
+        switchPage("conversation");
+    });
+    $("#choices-console-btn").on("click", function() {
+        if (choiceDisplayMode) {
+            if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({ type: "livetalking-display-nav", page: "console" }, "*");
+            }
+            window.close();
+            return;
+        }
+        switchPage("console");
+    });
+    $("#choice-display-btn").on("click", openChoiceDisplay);
     $("#ssvep-toggle-mirror").on("change", function() {
         setSsvepEnabled($(this).prop("checked"));
+    });
+    $("#ssvep-flash-btn").on("click", function() {
+        setSsvepEnabled(!ssvepState.enabled);
     });
 
     $("#video-size-slider").on("input", function() {

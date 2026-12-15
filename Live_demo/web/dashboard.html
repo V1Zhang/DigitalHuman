@@ -944,6 +944,63 @@
             padding: 0;
         }
 
+        /* 独立选项窗口保留顶部控制条，方便在副显示器上切回画面或控制台 */
+        body.choice-display-page.choice-selection-mode .choice-panel > :not(#choice-options) {
+            display: flex;
+        }
+
+        body.choice-display-page.choice-selection-mode .ssvep-toolbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 2100;
+            border-radius: 0;
+            background: rgba(3, 15, 42, 0.94);
+            display: flex !important;
+            visibility: visible !important;
+        }
+
+        body.choice-display-page.choice-selection-mode #ssvep-toggle-mirror,
+        body.choice-display-page.choice-selection-mode label[for="ssvep-toggle-mirror"] {
+            display: inline-block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
+        body.choice-display-page.choice-selection-mode label[for="ssvep-toggle-mirror"] {
+            cursor: pointer;
+            padding: 8px 14px;
+            border: 1px solid rgba(111, 190, 255, 0.7);
+            border-radius: 8px;
+            color: #fff;
+            background: rgba(35, 104, 190, 0.72);
+        }
+
+        body.choice-display-page.choice-selection-mode #ssvep-flash-btn {
+            display: inline-flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
+        body.choice-display-page.choice-selection-mode #choice-options {
+            padding-top: 112px;
+        }
+
+        body.choice-display-page.choice-selection-mode #stage-fullscreen,
+        body.choice-display-page.choice-selection-mode #stage-topbar {
+            display: none !important;
+        }
+
+        body.choice-display-page.choice-selection-mode #choice-note-mirror {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 10px;
+            z-index: 2100;
+            display: block;
+        }
+
         .ssvep-toolbar {
             display: flex;
             justify-content: space-between;
@@ -1415,6 +1472,7 @@
             width: 100% !important;
             height: min(58vh, 620px) !important;
             border-radius: 14px !important;
+            padding: 0 !important;
         }
         body:not(.stage-mode) #conversation-page .stage-video-shell video {
             position: absolute !important;
@@ -1514,6 +1572,7 @@
             max-width: none !important; max-height: none !important;
             aspect-ratio: auto !important; border: 0 !important;
             border-radius: 0 !important; background: #000 !important;
+            padding: 0 !important;
             box-shadow: none !important;
         }
         .stage-video-shell video {
@@ -1527,6 +1586,7 @@
             object-position: center center !important;
             transform: none !important;
             margin: 0 !important;
+            background: #000 !important;
         }
         .stage-video-shell .video-resize-handle,
         .stage-video-shell .video-resize-hint { display: none !important; }
@@ -1597,6 +1657,313 @@
         .stage-info-row { display: flex; justify-content: space-between; gap: 14px; }
         .stage-info-row strong { color: #fff; }
         .stage-back-btn .btn { backdrop-filter: blur(6px); background-color: rgba(4, 14, 36, 0.6); }
+
+        /* 全屏对话页：信息放在人物画面上方的独立区域。 */
+        body.stage-mode .stage-side-info {
+            position: absolute !important;
+            top: 0 !important;
+            right: 0 !important;
+            left: 0 !important;
+            height: 64px;
+            min-width: 0;
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+            flex-direction: row;
+            gap: 28px;
+            padding: 10px 24px;
+            border-radius: 0;
+            background: rgba(4, 14, 36, 0.92);
+            border-bottom: 1px solid rgba(148, 180, 224, 0.25);
+            backdrop-filter: blur(8px);
+        }
+        body.stage-mode .stage-info-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+        body.stage-mode .stage-video-shell {
+            top: 64px !important;
+            height: calc(100% - 64px) !important;
+        }
+
+        /* 顶部信息栏独占一块区域，人物视频从信息栏下方开始。 */
+        body.stage-mode .stage-fullscreen::before {
+            content: "";
+            position: absolute;
+            z-index: 1;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 104px;
+            background: rgba(4, 14, 36, 0.96);
+            border-bottom: 1px solid rgba(148, 180, 224, 0.28);
+        }
+        body.stage-mode .stage-video-shell {
+            top: 104px !important;
+            height: calc(100% - 104px) !important;
+            z-index: 2;
+        }
+        body.stage-mode .stage-video-meta {
+            top: 12px !important;
+            left: 20px !important;
+            z-index: 5;
+            background: transparent;
+            backdrop-filter: none;
+        }
+        body.stage-mode .stage-side-info {
+            top: 12px !important;
+            left: 50% !important;
+            right: auto !important;
+            height: 40px !important;
+            transform: translateX(-50%);
+            z-index: 5;
+            background: transparent;
+            border: 0;
+            backdrop-filter: none;
+        }
+        body.stage-mode .stage-back-btn {
+            top: 12px !important;
+            right: 20px !important;
+            bottom: auto !important;
+            z-index: 5;
+        }
+
+        body.stage-mode .stage-topbar {
+            position: absolute;
+            z-index: 5;
+            inset: 0 0 auto 0;
+            height: 104px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: 16px;
+            padding: 12px 20px;
+            background: rgba(4, 14, 36, 0.96);
+            border-bottom: 1px solid rgba(148, 180, 224, 0.28);
+        }
+        body.stage-mode .stage-topbar .stage-video-meta,
+        body.stage-mode .stage-topbar .stage-side-info,
+        body.stage-mode .stage-topbar .stage-back-btn {
+            position: static !important;
+            inset: auto !important;
+            transform: none !important;
+            margin: 0 !important;
+        }
+        body.stage-mode .stage-topbar .stage-video-meta {
+            justify-self: start;
+            background: transparent;
+            backdrop-filter: none;
+        }
+        body.stage-mode .stage-topbar .stage-side-info {
+            height: auto !important;
+            min-width: 0;
+            display: flex !important;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 0;
+            background: transparent;
+            border: 0;
+            backdrop-filter: none;
+        }
+        body.stage-mode .stage-topbar .stage-info-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        body.stage-mode .stage-topbar .stage-back-btn {
+            justify-self: end;
+            display: flex;
+            gap: 8px;
+        }
+
+        /* 对话准备页：顶部信息栏与视频分成上下两个区域。 */
+        body:not(.stage-mode) #conversation-page .stage-fullscreen {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            padding: 0 16px 16px;
+        }
+        body:not(.stage-mode) #conversation-page .stage-topbar {
+            order: 0;
+            position: relative;
+            z-index: 3;
+            width: 100%;
+            min-height: 72px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: 16px;
+            padding: 10px 16px;
+            background: rgba(4, 14, 36, 0.94);
+            border: 1px solid rgba(148, 180, 224, 0.24);
+            border-radius: 14px 14px 0 0;
+        }
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-video-meta,
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-side-info,
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-back-btn {
+            position: static !important;
+            inset: auto !important;
+            transform: none !important;
+            margin: 0 !important;
+        }
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-video-meta {
+            justify-self: start;
+        }
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-side-info {
+            min-width: 0;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 16px;
+            padding: 0;
+            background: transparent;
+            border: 0;
+            backdrop-filter: none;
+        }
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-info-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        body:not(.stage-mode) #conversation-page .stage-topbar .stage-back-btn {
+            justify-self: end;
+            display: flex;
+            gap: 6px;
+        }
+        body:not(.stage-mode) #conversation-page .stage-viewport-wrap {
+            order: 1;
+            position: relative !important;
+            inset: auto !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0;
+        }
+        body:not(.stage-mode) #conversation-page .stage-video-shell {
+            width: 100% !important;
+            height: min(58vh, 620px) !important;
+            border-radius: 0 0 14px 14px !important;
+        }
+
+        /* 兼容旧版页面结构：直接定位用户指出的元素。 */
+        body:not(.stage-mode) #stage-fullscreen > div.stage-side-info {
+            position: relative !important;
+            order: 0;
+            top: auto !important;
+            right: auto !important;
+            left: auto !important;
+            width: 100%;
+            min-width: 0;
+            display: flex !important;
+            flex-direction: row;
+            justify-content: center;
+            gap: 18px;
+            padding: 12px 16px;
+            border-radius: 14px 14px 0 0;
+            background: rgba(4, 14, 36, 0.94);
+            border: 1px solid rgba(148, 180, 224, 0.24);
+            backdrop-filter: blur(8px);
+        }
+
+        /* 对话准备页的最终强制布局：顶部栏固定在视频上方。 */
+        body:not(.stage-mode) #conversation-page #stage-fullscreen {
+            position: relative !important;
+            display: block !important;
+            padding: 88px 16px 16px !important;
+        }
+        body:not(.stage-mode) #conversation-page #stage-topbar {
+            position: absolute !important;
+            top: 0 !important;
+            left: 16px !important;
+            right: 16px !important;
+            width: auto !important;
+            height: 72px !important;
+            min-height: 72px !important;
+            z-index: 10 !important;
+        }
+        body:not(.stage-mode) #conversation-page #video-viewport-wrap {
+            position: relative !important;
+            top: auto !important;
+            left: auto !important;
+            right: auto !important;
+            bottom: auto !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            z-index: 1 !important;
+        }
+
+        /* 顶部栏外包裹：三列明确分区，禁止内部元素互相覆盖。 */
+        #conversation-page #stage-topbar {
+            display: grid !important;
+            grid-template-columns: minmax(220px, 1fr) minmax(360px, auto) minmax(300px, 1fr) !important;
+            align-items: center !important;
+            column-gap: 28px !important;
+            overflow: visible !important;
+        }
+        #conversation-page #stage-topbar > .stage-video-meta,
+        #conversation-page #stage-topbar > .stage-side-info,
+        #conversation-page #stage-topbar > .stage-back-btn {
+            position: relative !important;
+            inset: auto !important;
+            top: auto !important;
+            right: auto !important;
+            bottom: auto !important;
+            left: auto !important;
+            transform: none !important;
+            width: auto !important;
+            height: auto !important;
+            min-width: 0 !important;
+            margin: 0 !important;
+            z-index: 1 !important;
+        }
+        #conversation-page #stage-topbar > .stage-video-meta {
+            justify-self: start !important;
+        }
+        #conversation-page #stage-topbar > .stage-side-info {
+            justify-self: center !important;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 18px !important;
+            padding: 0 !important;
+            background: transparent !important;
+            border: 0 !important;
+            backdrop-filter: none !important;
+        }
+        #conversation-page #stage-topbar > .stage-back-btn {
+            justify-self: end !important;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            justify-content: flex-end !important;
+            gap: 8px !important;
+        }
+        @media (max-width: 1050px) {
+            #conversation-page #stage-topbar {
+                grid-template-columns: 1fr !important;
+                row-gap: 8px !important;
+                height: auto !important;
+                min-height: 120px !important;
+            }
+            body:not(.stage-mode) #conversation-page #stage-fullscreen {
+                padding-top: 136px !important;
+            }
+            body:not(.stage-mode) #conversation-page #stage-topbar {
+                height: 120px !important;
+            }
+            #conversation-page #stage-topbar > .stage-video-meta,
+            #conversation-page #stage-topbar > .stage-side-info,
+            #conversation-page #stage-topbar > .stage-back-btn {
+                justify-self: center !important;
+            }
+        }
 
         /* ---------- 初始页：角色网格（自适应 4 列） ---------- */
         .avatar-grid {
@@ -2144,38 +2511,40 @@
                         </div>
                     </div>
                 </div>
-                <div class="stage-video-meta">
-                    <img id="selected-avatar-image" alt="当前角色">
-                    <span id="selected-avatar-name">未选择角色</span>
-                    <span class="status-pill">
-                        <span class="status-indicator status-disconnected" id="connection-status"></span>
-                        <span id="status-text">未连接</span>
-                    </span>
-                </div>
-                <div class="stage-side-info">
-                    <div class="stage-info-row">
-                        <span><i class="bi bi-chat-square-dots"></i> 对话轮次</span>
-                        <strong id="side-round">1 / 10</strong>
+                <div class="stage-topbar" id="stage-topbar">
+                    <div class="stage-video-meta">
+                        <img id="selected-avatar-image" alt="当前角色">
+                        <span id="selected-avatar-name">未选择角色</span>
+                        <span class="status-pill">
+                            <span class="status-indicator status-disconnected" id="connection-status"></span>
+                            <span id="status-text">未连接</span>
+                        </span>
                     </div>
-                    <div class="stage-info-row">
-                        <span><i class="bi bi-person"></i> 数字人</span>
-                        <strong id="side-avatar-name">未选择</strong>
+                    <div class="stage-side-info">
+                        <div class="stage-info-row">
+                            <span><i class="bi bi-chat-square-dots"></i> 对话轮次</span>
+                            <strong id="side-round">1 / 10</strong>
+                        </div>
+                        <div class="stage-info-row">
+                            <span><i class="bi bi-person"></i> 数字人</span>
+                            <strong id="side-avatar-name">未选择</strong>
+                        </div>
+                        <div class="stage-info-row">
+                            <span><i class="bi bi-clock"></i> 对话时长</span>
+                            <strong id="side-duration">00:00:00</strong>
+                        </div>
                     </div>
-                    <div class="stage-info-row">
-                        <span><i class="bi bi-clock"></i> 对话时长</span>
-                        <strong id="side-duration">00:00:00</strong>
+                    <div class="stage-back-btn">
+                        <button type="button" class="btn btn-outline-light btn-sm" id="stage-back-btn">
+                            <i class="bi bi-sliders me-1"></i>控制台
+                        </button>
+                        <button type="button" class="btn btn-outline-light btn-sm" id="stage-selection-btn">
+                            <i class="bi bi-grid me-1"></i>选角
+                        </button>
+                        <button type="button" class="btn btn-outline-info btn-sm" id="stage-choices-btn">
+                            <i class="bi bi-layout-split me-1"></i>选项分屏
+                        </button>
                     </div>
-                </div>
-                <div class="stage-back-btn">
-                    <button type="button" class="btn btn-outline-light btn-sm" id="stage-back-btn">
-                        <i class="bi bi-sliders me-1"></i>控制台
-                    </button>
-                    <button type="button" class="btn btn-outline-light btn-sm" id="stage-selection-btn">
-                        <i class="bi bi-grid me-1"></i>选角
-                    </button>
-                    <button type="button" class="btn btn-outline-info btn-sm" id="stage-choices-btn">
-                        <i class="bi bi-layout-split me-1"></i>选项分屏
-                    </button>
                 </div>
             </div>
             <!-- 隐藏锚点：脚本会写入这些 id -->
@@ -2196,6 +2565,7 @@
                             <input class="form-check-input" type="checkbox" id="ssvep-toggle-mirror">
                             <label class="form-check-label" for="ssvep-toggle-mirror">SSVEP 闪烁选择</label>
                         </div>
+                        <button type="button" class="btn btn-outline-info btn-sm" id="ssvep-flash-btn">开启闪烁</button>
                     </div>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-outline-light btn-sm" id="choices-stage-btn">
@@ -2239,7 +2609,8 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="srs.sdk.js"></script>
-    <script src="client.js?v=20261213-zhuge-story"></script>
+    <script src="ssvep-trials.js?v=20261214"></script>
+    <script src="client.js?v=20261214-mstrca"></script>
     <script src="vendor/bootstrap-lite.js"></script>
 
 

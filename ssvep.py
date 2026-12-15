@@ -28,7 +28,6 @@ import argparse
 import csv
 from collections import deque
 import os
-import socket
 import threading
 import time
 
@@ -37,9 +36,11 @@ import numpy as np
 import requests
 from scipy import signal
 
+from ssvep_eeg import channel_indices, select_eeg_streams
+from ssvep_signal import cca_corr, filterbank, preprocess_ssvep
+
 SERVER_BASE = "http://127.0.0.1:8010"
 DEFAULT_FREQS = (12.8, 11.2, 8.8)
-POSTERIOR = ("O1", "OZ", "O2", "PZ")
 ANSI_GREEN = "\033[92m"
 ANSI_RESET = "\033[0m"
 
@@ -188,109 +189,6 @@ class StatePoller(threading.Thread):
         self.join(timeout=1.5)
 
 
-def channel_indices(labels, requested=None):
-    """Resolve labels, or explicit 1-based indices when LSL omits labels."""
-    normalized = [label.strip().upper() for label in labels]
-    tokens = requested.split(",") if requested else [s for s in POSTERIOR if s in normalized]
-    result = []
-    for token in tokens:
-        token = token.strip().upper()
-        if token.isdigit():
-            index = int(token) - 1
-        elif normalized.count(token) == 1:
-            index = normalized.index(token)
-        else:
-            raise ValueError(f"Missing/ambiguous channel {token!r}; available: {labels}")
-        if not 0 <= index < len(labels):
-            raise ValueError(f"Channel {token} out of range")
-        if index not in result:
-            result.append(index)
-    if not result:
-        raise ValueError(f"No posterior labels found in {labels}. Set --channels using confirmed CGX labels or 1-based indices.")
-    return result
-
-
-def select_eeg_streams(streams, stream_name=None, hostname=None):
-    """Resolve EEG streams and disambiguate duplicate outlet names.
-
-    CGX Acquisition may leave a stale outlet on another host (especially after
-    moving the USB dongle / restarting the app), producing two EEG streams with
-    the same name.  Prefer an explicit hostname; otherwise prefer the local host
-    when exactly one candidate is local.
-    """
-    eeg = [s for s in streams if str(s.type()).upper() == "EEG"]
-    candidates = (
-        [s for s in eeg if s.name() == stream_name]
-        if stream_name
-        else [s for s in eeg if "CGX" in s.name().upper()]
-    )
-    if hostname:
-        candidates = [
-            s for s in candidates
-            if str(s.hostname()).lower() == hostname.lower()
-        ]
-    elif len(candidates) > 1:
-        local = socket.gethostname().lower()
-        local_candidates = [
-            s for s in candidates
-            if str(s.hostname()).lower() == local
-        ]
-        if len(local_candidates) == 1:
-            print(
-                f"[LSL] multiple EEG streams match; selecting local host "
-                f"{local!r} out of {[str(s.hostname()) for s in candidates]}",
-                flush=True,
-            )
-            candidates = local_candidates
-    return eeg, candidates
-
-
-def preprocess_ssvep(data_raw, fs, channels, references=None, labels=None):
-    """可选参考通道均值、50Hz notch Q=30、0.5-50Hz 带通 order 5。
-
-    Default keeps CGX acquisition reference. DSI's numbered channels are NOT
-    CGX's montage. Averaging two references is not a whole-head common average.
-    """
-    data = np.asarray(data_raw, dtype=np.float64)
-    if data.ndim != 2 or fs <= 180:
-        raise ValueError("Expected time x channels and sampling rate > 180 Hz")
-    used = sorted(set(channels) | set(references or []))
-    if not np.isfinite(data[:, used]).all():
-        raise ValueError("NaN/Inf in EEG/reference channels")
-    selected = data[:, channels].copy()
-    if references:
-        selected -= data[:, references].mean(axis=1, keepdims=True)
-    flat_mask = np.ptp(selected, axis=0) <= np.finfo(float).eps
-    if np.any(flat_mask):
-        # 指出具体是哪一路恒定，便于查电极接触/通道映射
-        names = [
-            (labels[channels[i]] if labels and channels[i] < len(labels) else f"CH{channels[i] + 1}")
-            for i in np.flatnonzero(flat_mask)
-        ]
-        raise ValueError(
-            "Flat/zero channel: " + ",".join(names) +
-            " (check contact and channel mapping)"
-        )
-    b, a = signal.iirnotch(50, 30, fs=fs)
-    selected = signal.filtfilt(b, a, selected, axis=0)
-    sos = signal.butter(5, [0.5, 50], fs=fs, btype="bandpass", output="sos")
-    return signal.sosfiltfilt(sos, selected, axis=0)
-
-
-def cca_corr(x, y):
-    """Largest canonical correlation via rank-aware orthonormal bases."""
-    def basis(data):
-        centered = data - data.mean(axis=0, keepdims=True)
-        u, s, _ = np.linalg.svd(centered, full_matrices=False)
-        if not len(s) or s[0] == 0:
-            return u[:, :0]
-        return u[:, s > s[0] * max(centered.shape) * np.finfo(float).eps]
-    qx, qy = basis(x), basis(y)
-    if not qx.shape[1] or not qy.shape[1]:
-        return 0.0
-    return float(np.clip(np.linalg.svd(qx.T @ qy, compute_uv=False)[0], 0, 1))
-
-
 def fbcca_ssvep_recognize(eeg_data, fs, window_duration=2.5,
                           conf_threshold=0.18, harmonics=3,
                           stim_freqs=DEFAULT_FREQS, margin_threshold=0.15):
@@ -307,10 +205,9 @@ def fbcca_ssvep_recognize(eeg_data, fs, window_duration=2.5,
     refs = [np.column_stack([fn(2 * np.pi * f * h * t)
                              for h in range(1, harmonics + 1)
                              for fn in (np.sin, np.cos)]) for f in stim_freqs]
-    weights = np.arange(1, 5, dtype=float) ** -1.25 + 0.25
+    weights, filters = filterbank(fs)
     scores = np.zeros(len(stim_freqs))
-    for weight, low in zip(weights, (6, 11, 16, 21)):
-        sos = signal.butter(4, [low, 50], fs=fs, btype="bandpass", output="sos")
+    for weight, sos in zip(weights, filters):
         filtered = signal.sosfiltfilt(sos, data, axis=0)
         scores += weight * np.array([cca_corr(filtered, ref) ** 2 for ref in refs])
     scores /= weights.sum()  # [0,1] correlation score, not a probability.
@@ -742,13 +639,10 @@ def main():
             last_received = time.monotonic()
             received += len(timestamps)
             if len(chunk) != len(timestamps):
-
-
-                
                 raise ValueError("LSL timestamp/sample count mismatch")
             for row, timestamp in zip(chunk, timestamps):
                 if len(row) != count:
-                    raise ValueError("LSL channel count changed"
+                    raise ValueError("LSL channel count changed")
                 discontinuity = timestamp_discontinuity(last_ts, timestamp, args.max_gap)
                 latest_dt = timestamp - last_ts if last_ts is not None else None
                 nonmonotonic += int(latest_dt is not None and latest_dt < 0)
