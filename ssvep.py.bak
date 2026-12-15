@@ -1,0 +1,165 @@
+import os
+os.environ["LSL_LOG_LEVEL"] = "warning"
+import numpy as np
+from scipy import signal
+from pylsl import StreamInlet, resolve_streams
+import requests
+import time
+
+SERVER_BASE = "http://127.0.0.1:8010"
+global_session_id = None
+_seq = 1
+
+def get_active_session():
+    resp = requests.get(f"{SERVER_BASE}/api/sessions", timeout=8)
+    j = resp.json()
+    return j["data"]["active_sessionid"]
+
+def init_choice(session_id, graph_id="daily_chat"):
+    return requests.post(
+        f"{SERVER_BASE}/choice/init",
+        json={"sessionid": session_id, "graph_id": graph_id},
+        timeout=8
+    ).json()
+
+def fetch_choices(session_id):
+    r = requests.post(f"{SERVER_BASE}/choice/state", json={"sessionid": session_id}, timeout=6)
+    data = r.json()["data"]
+    return data["choices"]
+
+def send_choice_idx(session_id, idx: int, recognize_freq, conf):
+    """根据下标(0,1,2)发送选择；同时打印脑电识别频率、置信度 + 后端选项"""
+    global _seq
+    choices = fetch_choices(session_id)
+    print("\n========== 当前可选择分支 + SSVEP识别信息 ==========")
+    print(f"👉本次识别: target_idx={idx}, SSVEP_freq={recognize_freq} Hz, confidence={conf:.3f}")
+    for i, opt in enumerate(choices):
+        print(f"[{i}]  text: {opt['choice_text']:25} | id:{opt['choice_id']}")
+    if idx >= len(choices):
+        print(f"下标越界！idx={idx}")
+        return False
+    cid = choices[idx]["choice_id"]
+    payload = {
+        "sessionid": session_id,
+        "choice_id": cid,
+        "interrupt": True,
+        "client_seq": _seq
+    }
+    _seq += 1
+    resp = requests.post(f"{SERVER_BASE}/choice/select", json=payload, timeout=8)
+    ret = resp.json()
+    print(f">> backend return state_version:{ret['data']['state_version']}")
+    return ret
+
+def fbcca_ssvep_recognize(eeg_data, fs, window_duration=2.0,
+                          conf_threshold=0.35, harmonics=3):
+    stim_freqs = [12.8, 11.2, 8.8]
+    out_options = ["opt0_12.8Hz", "opt1_11.2Hz", "opt2_8.8Hz"]
+    n_samples = int(fs * window_duration)
+    sig = np.array(eeg_data[:n_samples], dtype=np.float64)
+    t = np.arange(n_samples) / fs
+    ref_list = []
+    for f in stim_freqs:
+        for h in range(1, harmonics + 1):
+            ref_list.append(np.sin(2 * np.pi * h * f * t))
+            ref_list.append(np.cos(2 * np.pi * h * f * t))
+    ref_mat = np.asarray(ref_list)
+    subband_bounds = [
+        (6, 90),
+        (11, 90),
+        (16, 90),
+        (21, 90)
+    ]
+    weight_k = np.array([pow(k, -1.25)+0.25 for k in range(1, len(subband_bounds)+1)])
+    scores = np.zeros(len(stim_freqs))
+    for sb_idx, (f_low, f_high) in enumerate(subband_bounds):
+        b, a = signal.butter(4, [f_low/(0.5*fs), f_high/(0.5*fs)], btype='bandpass')
+        sig_filt = signal.filtfilt(b, a, sig)
+        for cls_idx in range(len(stim_freqs)):
+            start_col = cls_idx * 2 * harmonics
+            end_col = start_col + 2 * harmonics
+            ref_sub = ref_mat[start_col:end_col, :].T
+            def cca_corr(x, y):
+                xc = x - np.mean(x)
+                r = np.corrcoef(xc, y[:,0])[0,1]
+                for ci in range(1, y.shape[1]):
+                    r2 = np.corrcoef(xc, y[:, ci])[0,1]
+                    r = max(r, r2)
+                return r
+            rho = cca_corr(sig_filt, ref_sub)
+            scores[cls_idx] += weight_k[sb_idx] * (rho ** 2)
+
+    result_idx = int(np.argmax(scores))
+    conf = float(scores[result_idx])
+    best_freq = stim_freqs[result_idx]
+
+    if conf >= conf_threshold:
+        res_out = {
+            "class_index": result_idx,
+            "selected_option": out_options[result_idx],
+            "confidence": conf,
+            "stim_frequency": best_freq,
+            "raw_scores": scores.copy()
+        }
+    else:
+        res_out = {
+            "class_index": -1,
+            "selected_option": "unknown",
+            "confidence": conf,
+            "stim_frequency": best_freq,   # 低于阈值仍然保留本轮最优频率用于调试
+            "raw_scores": scores.copy()
+        }
+    return res_out
+
+
+def main():
+    global global_session_id
+    fs = 500
+    target_chan = 9
+    win_sec = 2.0
+    last_sent_idx = -2
+
+    # 初始化对话session
+    print("Connecting backend session...")
+    sess_id = get_active_session()
+    global_session_id = sess_id
+    print(f"Got active session: {sess_id}")
+    init_choice(sess_id, "daily_chat")
+
+    print("===== 🧠 REAL LSL CGX MODE 真实脑电运行 =====")
+    win_n = int(win_sec * fs)
+    ring_buf = np.zeros(win_n, dtype=np.float64)
+    streams = resolve_streams(wait_time=8.0)
+    eeg_candidates = [s for s in streams if s.type().upper() == "EEG"]
+    if len(eeg_candidates) <= 0:
+        raise RuntimeError("No EEG LSL stream")
+    selected_stream = eeg_candidates[0]
+    print(f"✅Attached stream name={selected_stream.name()}")
+    inlet = StreamInlet(selected_stream)
+    sample_counter = 0
+    TRIGGER_INTERVAL = 100
+    try:
+        while True:
+            chunk, timestamps = inlet.pull_chunk(timeout=0.1, max_samples=20)
+            if len(chunk) == 0:
+                continue
+            for row in chunk:
+                val = row[target_chan]
+                ring_buf = np.roll(ring_buf, -1)
+                ring_buf[-1] = val
+                sample_counter += 1
+                if sample_counter >= TRIGGER_INTERVAL:
+                    sample_counter = 0
+                    res = fbcca_ssvep_recognize(ring_buf, fs=fs, window_duration=win_sec)
+                    print(f"[RawRecog] index={res['class_index']}, freq={res['stim_frequency']}, conf={res['confidence']:.3f}, scores={np.array2string(res['raw_scores'],precision=3)}")
+                    if res["selected_option"] != "unknown":
+                        pred_idx = res["class_index"]
+                        if pred_idx != last_sent_idx:
+                            print(f">>> 通过脑电识别下发选择下标 {pred_idx}")
+                            send_choice_idx(global_session_id, pred_idx, res["stim_frequency"], res["confidence"])
+                            last_sent_idx = pred_idx
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+if __name__ == "__main__":
+    main()
